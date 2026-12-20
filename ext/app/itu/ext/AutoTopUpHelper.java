@@ -11,6 +11,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -89,6 +90,7 @@ public final class AutoTopUpHelper {
     private static volatile String pendingPortalUrl = null;
     private static volatile long pendingPortalTimeMs = 0L;
     private static volatile String detectedLang = null;
+    private static volatile Boolean detectedDarkMode = null;
     private static volatile long lastAutoLoginMs = 0L;
     private static volatile String lastCustomTabUrl = null;
     private static volatile double sessionFreshBalance = -1.0;
@@ -280,6 +282,63 @@ public final class AutoTopUpHelper {
                 || low.contains("/cikis");
     }
 
+    public static boolean isDarkMode(Context ctx) {
+        Boolean d = detectedDarkMode;
+        if (d != null) return d;
+        if (ctx != null) {
+            try {
+                int mask = ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+                return mask == Configuration.UI_MODE_NIGHT_YES;
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
+    }
+
+    private static boolean isLightColor(int color) {
+        int r = Color.red(color);
+        int g = Color.green(color);
+        int b = Color.blue(color);
+        return (r * 299 + g * 587 + b * 114) > 140000;
+    }
+
+    private static void applyWebViewDarkMode(WebView webView, String url) {
+        if (webView == null) return;
+        try {
+            boolean dark = isDarkMode(webView.getContext());
+            WebSettings ws = webView.getSettings();
+            if (Build.VERSION.SDK_INT >= 33) {
+                ws.setAlgorithmicDarkeningAllowed(dark);
+            } else if (Build.VERSION.SDK_INT >= 29) {
+                try {
+                    WebSettings.class.getMethod("setForceDark", int.class)
+                            .invoke(ws, dark ? 2 : 0);
+                } catch (Throwable ignored) {
+                }
+            }
+            if (url == null) return;
+            String low = url.toLowerCase(Locale.US);
+            if (!low.contains(".itu.edu.tr") || isPaymentGatewayUrl(url)) return;
+            if (dark) {
+                String cssJs = "(function(){"
+                        + "var id='__itu_dark_css';"
+                        + "if(document.getElementById(id)) return;"
+                        + "var st=document.createElement('style');"
+                        + "st.id=id;"
+                        + "st.textContent='html{filter:invert(0.92) hue-rotate(180deg)!important;background:#121212!important;}"
+                        + "img,video,picture,canvas,iframe,[style*=\"background-image\"]{filter:invert(1) hue-rotate(180deg)!important;}';"
+                        + "(document.head||document.documentElement).appendChild(st);"
+                        + "})();";
+                webView.evaluateJavascript(cssJs, null);
+            } else {
+                webView.evaluateJavascript(
+                        "(function(){var e=document.getElementById('__itu_dark_css');if(e)e.remove();})();",
+                        null);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     public static void onWebViewUrl(WebView webView, String url) {
         if (webView == null) return;
         try {
@@ -294,6 +353,7 @@ public final class AutoTopUpHelper {
             if (isLogoutUrl(url)) {
                 clearSavedLogin(webView.getContext(), false);
             }
+            applyWebViewDarkMode(webView, url);
             boolean isItuAuthFlow = isAllowedLoginUrl(url)
                     || (url != null && (url.contains("kampuskart.itu.edu.tr") || url.contains("portal.itu.edu.tr")));
             if (isItuAuthFlow && hasSavedLogin(webView.getContext())) {
@@ -657,6 +717,7 @@ public final class AutoTopUpHelper {
                     ? new Notification.Builder(appCtx, NOTIF_CHANNEL_ID)
                     : new Notification.Builder(appCtx);
             nb.setSmallIcon(smallIcon)
+                    .setColor(Color.parseColor("#D4AF37"))
                     .setContentTitle(title)
                     .setContentText(body)
                     .setStyle(new Notification.BigTextStyle().bigText(body))
@@ -1292,6 +1353,7 @@ public final class AutoTopUpHelper {
         private final int[] gbLoc = new int[2];
         private LinearLayout card;
         private ViewGroup cardParent;
+        private View cardDivider;
         private TextView tvTitle;
         private TextView tvLblAdd;
         private TextView tvLblEq;
@@ -1324,6 +1386,11 @@ public final class AutoTopUpHelper {
         private ViewGroup lastBarParent;
         private Drawable origBarBg;
         private int lastBarState = -1;
+        private View lastProfBalBox;
+        private Drawable origProfBalBg;
+        private View lastProfCloudBox;
+        private Drawable origProfCloudBg;
+        private Boolean appliedProfTileDark = null;
         private int appliedMealPrice = -1;
         private int lastCardLeft = -1;
         private int lastCardWidth = -1;
@@ -1333,6 +1400,7 @@ public final class AutoTopUpHelper {
         private TextView lastBalanceValue;
         private TextView lastHomeBalanceValue;
         private String appliedLang = "";
+        private Boolean appliedDark = null;
         private boolean updatePending;
         private boolean tickerActive;
         private int idleTicks = 0;
@@ -1625,13 +1693,13 @@ public final class AutoTopUpHelper {
                 }
                 card.addView(rowEq);
 
-                View div = new View(activity);
-                div.setBackgroundColor(Color.parseColor("#DEE2E6"));
+                cardDivider = new View(activity);
+                cardDivider.setBackgroundColor(Color.parseColor("#DEE2E6"));
                 LinearLayout.LayoutParams dpLp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 1));
                 dpLp.topMargin = dp(activity, 9);
                 dpLp.bottomMargin = dp(activity, 7);
-                card.addView(div, dpLp);
+                card.addView(cardDivider, dpLp);
 
                 tvRuleHeader = new TextView(activity);
                 tvRuleHeader.setTextColor(Color.parseColor("#002855"));
@@ -1693,7 +1761,9 @@ public final class AutoTopUpHelper {
                     // React Native's recycled/transitioning ViewGroup kept mParent: rebuild cleanly
                     card = null;
                     cardParent = null;
+                    cardDivider = null;
                     appliedLang = "";
+                    appliedDark = null;
                     appliedMealPrice = -1;
                     lastCardWidth = -1;
                     lastCardH = -1;
@@ -1719,6 +1789,45 @@ public final class AutoTopUpHelper {
             if (!txt.contentEquals(tvRuleSummary.getText())) {
                 tvRuleSummary.setText(txt);
             }
+        }
+
+        private void applyTheme(boolean dark) {
+            if (appliedDark != null && appliedDark == dark) return;
+            if (card == null) return;
+            appliedDark = dark;
+
+            if (card.getBackground() instanceof GradientDrawable) {
+                GradientDrawable bg = (GradientDrawable) card.getBackground();
+                bg.setColor(Color.parseColor(dark ? "#1C1C1E" : "#F8F9FA"));
+                bg.setStroke(dp(activity, 1), Color.parseColor(dark ? "#2F2F33" : "#DEE2E6"));
+            }
+            if (tvTitle != null) tvTitle.setTextColor(Color.parseColor(dark ? "#E5E7EB" : "#002855"));
+            if (tvLblAdd != null) tvLblAdd.setTextColor(Color.parseColor(dark ? "#9CA3AF" : "#555555"));
+            if (tvLblEq != null) tvLblEq.setTextColor(Color.parseColor(dark ? "#9CA3AF" : "#555555"));
+            if (tvRuleHeader != null) tvRuleHeader.setTextColor(Color.parseColor(dark ? "#93C5FD" : "#002855"));
+            if (tvRuleSummary != null) tvRuleSummary.setTextColor(Color.parseColor(dark ? "#D1D5DB" : "#333333"));
+            if (cardDivider != null) cardDivider.setBackgroundColor(Color.parseColor(dark ? "#2F2F33" : "#DEE2E6"));
+
+            if (btnOpenBrowser != null) {
+                btnOpenBrowser.setTextColor(Color.parseColor(dark ? "#DBEAFE" : "#002855"));
+                if (btnOpenBrowser.getBackground() instanceof GradientDrawable) {
+                    GradientDrawable brBg = (GradientDrawable) btnOpenBrowser.getBackground();
+                    brBg.setColor(Color.parseColor(dark ? "#1E3A5F" : "#E8F0FE"));
+                    brBg.setStroke(dp(activity, 1), Color.parseColor(dark ? "#2B5080" : "#C5D7F2"));
+                }
+            }
+            int addColor = Color.parseColor(dark ? "#1E40AF" : "#002855");
+            if (addButtons != null) {
+                for (int i = 0; i < addButtons.length; i++) {
+                    if (addButtons[i].getBackground() instanceof GradientDrawable) {
+                        ((GradientDrawable) addButtons[i].getBackground()).setColor(addColor);
+                    }
+                }
+            }
+            if (btnRuleEdit != null && btnRuleEdit.getBackground() instanceof GradientDrawable) {
+                ((GradientDrawable) btnRuleEdit.getBackground()).setColor(addColor);
+            }
+            updateEqButtons(lastBalance);
         }
 
         private void applyLanguage(String lang) {
@@ -1758,14 +1867,17 @@ public final class AutoTopUpHelper {
                 }
             }
             if (eqButtons == null) return;
-            int green = Color.parseColor("#28A745");
-            int grey = Color.parseColor("#ADB5BD");
+            boolean dark = isDarkMode(activity);
+            int green = Color.parseColor(dark ? "#15803D" : "#28A745");
+            int grey = Color.parseColor(dark ? "#374151" : "#ADB5BD");
+            int disabledText = dark ? Color.parseColor("#9CA3AF") : Color.WHITE;
             for (int i = 0; i < MULTIPLIERS.length; i++) {
                 Button b = eqButtons[i];
                 int amtVal = MULTIPLIERS[i] * mp;
                 boolean enabled = curBal >= 0 && amtVal > curBal;
                 b.setEnabled(enabled);
-                b.setAlpha(enabled ? 1f : 0.55f);
+                b.setAlpha(enabled ? 1f : (dark ? 0.7f : 0.55f));
+                b.setTextColor(enabled ? Color.WHITE : disabledText);
                 if (b.getBackground() instanceof GradientDrawable) {
                     ((GradientDrawable) b.getBackground()).setColor(enabled ? green : grey);
                 }
@@ -1840,6 +1952,16 @@ public final class AutoTopUpHelper {
                         wasLoggedIn = false;
                         logoutPromptSeenMs = 0L;
                     }
+                }
+
+                if (res.infoRowLabel != null) {
+                    detectedDarkMode = isLightColor(res.infoRowLabel.getCurrentTextColor());
+                } else if (res.portalMenuLabel != null) {
+                    detectedDarkMode = isLightColor(res.portalMenuLabel.getCurrentTextColor());
+                } else if (res.addShortcutCardLabel != null) {
+                    detectedDarkMode = isLightColor(res.addShortcutCardLabel.getCurrentTextColor());
+                } else if (res.addScAnchorLabel != null) {
+                    detectedDarkMode = isLightColor(res.addScAnchorLabel.getCurrentTextColor());
                 }
 
                 if (onProfile) {
@@ -1928,11 +2050,19 @@ public final class AutoTopUpHelper {
                 drawerSubList = new LinearLayout(activity);
                 drawerSubList.setTag(DRAWER_SUB_TAG);
                 drawerSubList.setOrientation(LinearLayout.VERTICAL);
-                drawerSubList.setBackgroundColor(Color.parseColor("#F8FAFC"));
             }
             if (drawerSubParent != drawerList) {
                 if (drawerSubList.getParent() instanceof ViewGroup) {
-                    ((ViewGroup) drawerSubList.getParent()).removeView(drawerSubList);
+                    try {
+                        ((ViewGroup) drawerSubList.getParent()).removeView(drawerSubList);
+                    } catch (Throwable ignored) {}
+                }
+                if (drawerSubList.getParent() != null) {
+                    drawerSubList = null;
+                    drawerSubParent = null;
+                    lastDrawerShortcutsKey = "";
+                    updateDrawerShortcuts(res);
+                    return;
                 }
                 drawerList.addView(drawerSubList, new ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1940,7 +2070,8 @@ public final class AutoTopUpHelper {
                 lastDrawerShortcutsKey = "";
             }
 
-            StringBuilder keySb = new StringBuilder();
+            boolean dark = isDarkMode(activity);
+            StringBuilder keySb = new StringBuilder(dark ? "d|" : "l|");
             for (PortalShortcut sc : list) {
                 keySb.append(sc.title).append('\t').append(sc.url).append('\n');
             }
@@ -1949,6 +2080,7 @@ public final class AutoTopUpHelper {
             if (!curKey.equals(lastDrawerShortcutsKey)) {
                 lastDrawerShortcutsKey = curKey;
                 rebuilt = true;
+                drawerSubList.setBackgroundColor(Color.parseColor(dark ? "#161616" : "#F8FAFC"));
                 drawerSubList.removeAllViews();
                 for (int i = 0; i < list.size(); i++) {
                     final PortalShortcut sc = list.get(i);
@@ -1961,14 +2093,14 @@ public final class AutoTopUpHelper {
 
                     TextView arrow = new TextView(activity);
                     arrow.setText("↳");
-                    arrow.setTextColor(Color.parseColor("#2563EB"));
+                    arrow.setTextColor(Color.parseColor(dark ? "#3B82F6" : "#2563EB"));
                     arrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
                     arrow.setPadding(0, 0, dp(activity, 10), 0);
                     row.addView(arrow);
 
                     TextView titleTv = new TextView(activity);
                     titleTv.setText(sc.title);
-                    titleTv.setTextColor(Color.parseColor("#1F2937"));
+                    titleTv.setTextColor(Color.parseColor(dark ? "#F3F4F6" : "#1F2937"));
                     titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
                     titleTv.setSingleLine(true);
                     row.addView(titleTv, new LinearLayout.LayoutParams(
@@ -2007,7 +2139,7 @@ public final class AutoTopUpHelper {
                             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
                     View div = new View(activity);
-                    div.setBackgroundColor(Color.parseColor("#E5E7EB"));
+                    div.setBackgroundColor(Color.parseColor(dark ? "#2A2A2A" : "#E5E7EB"));
                     LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(activity, 0.7f)));
                     dlp.leftMargin = dp(activity, 48);
@@ -2049,9 +2181,6 @@ public final class AutoTopUpHelper {
                 }
             }
             extendCardBottom(drawerList, lastDrawerSubH);
-            if (drawerList.getParent() instanceof View) {
-                extendCardBottom((View) drawerList.getParent(), lastDrawerSubH);
-            }
         }
 
         private void updateAddShortcutScreen(ScanResult res) {
@@ -2094,7 +2223,8 @@ public final class AutoTopUpHelper {
             }
 
             boolean isEn = "en".equals(getLang());
-            StringBuilder keySb = new StringBuilder(isEn ? "en|" : "tr|");
+            boolean dark = isDarkMode(activity);
+            StringBuilder keySb = new StringBuilder((isEn ? "en|" : "tr|") + (dark ? "d|" : "l|"));
             for (PortalShortcut sc : unpinned) {
                 keySb.append(sc.title).append('\t').append(sc.url).append('\n');
             }
@@ -2103,6 +2233,7 @@ public final class AutoTopUpHelper {
             if (!curKey.equals(lastAddScKey)) {
                 lastAddScKey = curKey;
                 rebuilt = true;
+                addScSubList.setBackgroundColor(dark ? Color.parseColor("#161616") : Color.WHITE);
                 addScSubList.removeAllViews();
                 for (int i = 0; i < unpinned.size(); i++) {
                     final PortalShortcut sc = unpinned.get(i);
@@ -2115,7 +2246,7 @@ public final class AutoTopUpHelper {
 
                     TextView iconTv = new TextView(activity);
                     iconTv.setText("↳");
-                    iconTv.setTextColor(Color.parseColor("#2563EB"));
+                    iconTv.setTextColor(Color.parseColor(dark ? "#3B82F6" : "#2563EB"));
                     iconTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
                     iconTv.setGravity(Gravity.CENTER);
                     iconTv.setPadding(0, 0, dp(activity, 16), 0);
@@ -2123,7 +2254,7 @@ public final class AutoTopUpHelper {
 
                     TextView titleTv = new TextView(activity);
                     titleTv.setText(sc.title);
-                    titleTv.setTextColor(Color.parseColor("#111827"));
+                    titleTv.setTextColor(Color.parseColor(dark ? "#F3F4F6" : "#111827"));
                     titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
                     titleTv.setTypeface(titleTv.getTypeface(), Typeface.BOLD);
                     titleTv.setSingleLine(true);
@@ -2132,7 +2263,7 @@ public final class AutoTopUpHelper {
 
                     TextView badgeTv = new TextView(activity);
                     badgeTv.setText("İTÜ Portal");
-                    badgeTv.setTextColor(Color.parseColor("#2563EB"));
+                    badgeTv.setTextColor(Color.parseColor(dark ? "#60A5FA" : "#2563EB"));
                     badgeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
                     row.addView(badgeTv);
 
@@ -2154,7 +2285,7 @@ public final class AutoTopUpHelper {
                             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
                     View div = new View(activity);
-                    div.setBackgroundColor(Color.parseColor("#E5E7EB"));
+                    div.setBackgroundColor(Color.parseColor(dark ? "#2A2A2A" : "#E5E7EB"));
                     addScSubList.addView(div, new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(activity, 0.7f))));
                 }
@@ -2245,7 +2376,8 @@ public final class AutoTopUpHelper {
             }
 
             boolean isEn = "en".equals(getLang());
-            StringBuilder keySb = new StringBuilder(isEn ? "en|" : "tr|");
+            boolean dark = isDarkMode(activity);
+            StringBuilder keySb = new StringBuilder((isEn ? "en|" : "tr|") + (dark ? "d|" : "l|"));
             for (PortalShortcut sc : pinned) {
                 keySb.append(sc.title).append('\t').append(sc.url).append('\n');
             }
@@ -2264,20 +2396,20 @@ public final class AutoTopUpHelper {
                     item.setFocusable(true);
 
                     GradientDrawable ibg = new GradientDrawable();
-                    ibg.setColor(Color.WHITE);
-                    ibg.setStroke(dp(activity, 1), Color.parseColor("#E5E7EB"));
+                    ibg.setColor(dark ? Color.parseColor("#161616") : Color.WHITE);
+                    ibg.setStroke(dp(activity, 1), Color.parseColor(dark ? "#2A2A2A" : "#E5E7EB"));
                     item.setBackground(ibg);
 
                     TextView iconBox = new TextView(activity);
                     iconBox.setText("↳");
-                    iconBox.setTextColor(Color.parseColor("#2563EB"));
+                    iconBox.setTextColor(Color.parseColor(dark ? "#3B82F6" : "#2563EB"));
                     iconBox.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
                     iconBox.setGravity(Gravity.CENTER);
                     item.addView(iconBox, new LinearLayout.LayoutParams(
                             dp(activity, 56), dp(activity, 56)));
 
                     View vDiv = new View(activity);
-                    vDiv.setBackgroundColor(Color.parseColor("#E5E7EB"));
+                    vDiv.setBackgroundColor(Color.parseColor(dark ? "#2A2A2A" : "#E5E7EB"));
                     item.addView(vDiv, new LinearLayout.LayoutParams(
                             dp(activity, 1), dp(activity, 56)));
 
@@ -2288,7 +2420,7 @@ public final class AutoTopUpHelper {
 
                     TextView tMain = new TextView(activity);
                     tMain.setText(sc.title);
-                    tMain.setTextColor(Color.parseColor("#000000"));
+                    tMain.setTextColor(dark ? Color.WHITE : Color.BLACK);
                     tMain.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
                     tMain.setTypeface(tMain.getTypeface(), Typeface.BOLD);
                     tMain.setSingleLine(true);
@@ -2296,7 +2428,7 @@ public final class AutoTopUpHelper {
 
                     TextView tSub = new TextView(activity);
                     tSub.setText(isEn ? "You can access this ITU Portal shortcut here." : "Bu İTÜ Portal kısayoluna buradan erişebilirsiniz.");
-                    tSub.setTextColor(Color.parseColor("#6B7280"));
+                    tSub.setTextColor(Color.parseColor(dark ? "#9CA3AF" : "#6B7280"));
                     tSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
                     tSub.setSingleLine(true);
                     txtCol.addView(tSub);
@@ -2370,10 +2502,13 @@ public final class AutoTopUpHelper {
             for (int i = 0; i < cnt; i++) {
                 View ch = cardsContainer.getChildAt(i);
                 if (ch == homePinnedList) continue;
-                if (ch.getTop() >= addTop - dp(activity, 2)) {
+                boolean sameColumn = Math.abs(ch.getLeft() - cardLeft) < dp(activity, 24);
+                if (sameColumn && ch.getTop() >= addTop - dp(activity, 2)) {
                     if (Math.abs(ch.getTranslationY() - lastHomePinnedH) > 1f) {
                         ch.setTranslationY(lastHomePinnedH);
                     }
+                } else if (!sameColumn && ch.getTranslationY() != 0f) {
+                    ch.setTranslationY(0f);
                 }
             }
             extendCardBottom(cardsContainer, lastHomePinnedH);
@@ -2382,7 +2517,11 @@ public final class AutoTopUpHelper {
                 if (up.getParent() instanceof ViewGroup) {
                     ViewGroup p = (ViewGroup) up.getParent();
                     if (p == content) break;
-                    if (p.getClass().getSimpleName().contains("Scroll")) {
+                    String clsName = p.getClass().getSimpleName();
+                    if (clsName.contains("Horizontal") || clsName.contains("Pager")) {
+                        break;
+                    }
+                    if (clsName.contains("Scroll")) {
                         extendCardBottom(up, lastHomePinnedH);
                         break;
                     }
@@ -2431,9 +2570,11 @@ public final class AutoTopUpHelper {
             double th = parseDoubleSafe(getThreshold(activity), 240);
             double tg = parseDoubleSafe(getTarget(activity), 840);
             double mp = parseDoubleSafe(getMealPrice(activity), 60);
+            boolean dark = isDarkMode(activity);
             int barState = 0;
             if (curBal >= 0 && curBal < mp) barState = 2;
             else if (curBal >= 0 && curBal <= th) barState = 1;
+            int barStateKey = barState + (dark ? 10 : 0);
 
             if (balVal.getParent() instanceof ViewGroup) {
                 ViewGroup barParent = (ViewGroup) balVal.getParent();
@@ -2442,12 +2583,14 @@ public final class AutoTopUpHelper {
                     origBarBg = barParent.getBackground();
                     lastBarState = -1;
                 }
-                if (lastBarState != barState) {
-                    lastBarState = barState;
+                if (lastBarState != barStateKey) {
+                    lastBarState = barStateKey;
                     if (barState == 2) {
-                        barParent.setBackgroundColor(Color.parseColor("#D32F2F"));
+                        barParent.setBackgroundColor(Color.parseColor(dark ? "#B91C1C" : "#D32F2F"));
                     } else if (barState == 1) {
-                        barParent.setBackgroundColor(Color.parseColor("#F59E0B"));
+                        barParent.setBackgroundColor(Color.parseColor(dark ? "#B45309" : "#F59E0B"));
+                    } else if (dark) {
+                        barParent.setBackgroundColor(Color.parseColor("#2E7D32"));
                     } else {
                         barParent.setBackground(origBarBg);
                     }
@@ -2468,7 +2611,17 @@ public final class AutoTopUpHelper {
             if (!(balVal.getParent() instanceof ViewGroup)) return;
             ViewGroup barParent = (ViewGroup) balVal.getParent();
             ensureHomeFillButtonIn(barParent);
-            homeFillBtn.setTextColor(barState == 2 ? Color.parseColor("#C62828") : Color.parseColor("#B45309"));
+            if (dark) {
+                if (homeFillBtn.getBackground() instanceof GradientDrawable) {
+                    ((GradientDrawable) homeFillBtn.getBackground()).setColor(Color.parseColor("#18181B"));
+                }
+                homeFillBtn.setTextColor(barState == 2 ? Color.parseColor("#FCA5A5") : Color.parseColor("#FDE68A"));
+            } else {
+                if (homeFillBtn.getBackground() instanceof GradientDrawable) {
+                    ((GradientDrawable) homeFillBtn.getBackground()).setColor(Color.WHITE);
+                }
+                homeFillBtn.setTextColor(barState == 2 ? Color.parseColor("#C62828") : Color.parseColor("#B45309"));
+            }
 
             String label = "en".equals(getLang()) ? "Fill Up" : "Tamamla";
             if (!label.contentEquals(homeFillBtn.getText())) {
@@ -2576,9 +2729,54 @@ public final class AutoTopUpHelper {
             // Attach card DIRECTLY inside tableContainer so it moves & animates 100% natively with the screen!
             String prevLang = appliedLang;
             int prevMp = appliedMealPrice;
+            boolean dark = isDarkMode(activity);
             ensureCardIn(tableContainer);
             applyLanguage(getLang());
+            applyTheme(dark);
             refreshRuleSummary();
+
+            // Tone down loud Profile green/blue tiles in Dark Mode
+            try {
+                View balTile = res.balanceValue != null && res.balanceValue.getParent() instanceof View
+                        ? (View) res.balanceValue.getParent()
+                        : (res.cardBalanceLabel != null && res.cardBalanceLabel.getParent() instanceof View
+                        ? (View) res.cardBalanceLabel.getParent() : null);
+                if (balTile != null) {
+                    if (lastProfBalBox != balTile) {
+                        lastProfBalBox = balTile;
+                        origProfBalBg = balTile.getBackground();
+                        appliedProfTileDark = null;
+                        lastProfCloudBox = null;
+                        origProfCloudBg = null;
+                        if (balTile.getParent() instanceof ViewGroup) {
+                            ViewGroup row = (ViewGroup) balTile.getParent();
+                            for (int i = 0; i < row.getChildCount(); i++) {
+                                View sib = row.getChildAt(i);
+                                if (sib != balTile && sib.getWidth() > dp(activity, 80)) {
+                                    lastProfCloudBox = sib;
+                                    origProfCloudBg = sib.getBackground();
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (appliedProfTileDark == null || appliedProfTileDark != dark) {
+                        appliedProfTileDark = dark;
+                        if (dark) {
+                            balTile.setBackgroundColor(Color.parseColor("#2E7D32"));
+                            if (lastProfCloudBox != null) {
+                                lastProfCloudBox.setBackgroundColor(Color.parseColor("#1565C0"));
+                            }
+                        } else {
+                            balTile.setBackground(origProfBalBg);
+                            if (lastProfCloudBox != null) {
+                                lastProfCloudBox.setBackground(origProfCloudBg);
+                            }
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
 
             if (res.balanceValue != null && res.balanceValue.getText() != null) {
                 double parsed = parseDoubleSafe(res.balanceValue.getText().toString(), -1.0);
