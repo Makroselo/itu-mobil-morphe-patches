@@ -1,5 +1,7 @@
 # İTÜ Mobil Morphe Patches
 
+**English** | **[Türkçe](README.tr.md)**
+
 Morphe patches for **İTÜ Mobil** (`com.v2.itumobil` v4.2.1).
 
 ## ❓ About
