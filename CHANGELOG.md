@@ -1,3 +1,9 @@
+## [1.2.5](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.2.4...v1.2.5) (2026-12-20)
+
+### 🐛 Bug Fixes
+
+* sync AlertDialogs and app theme via ForegroundColorSpan, fix drawer scroll/Add Shortcut/Home shortcut overlap ([4b296cd](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/4b296cdc97b52b0e3959344fe6c1850bc12c3712))
+
 ## [1.2.4](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.2.3...v1.2.4) (2026-12-20)
 
 ### 🐛 Bug Fixes
