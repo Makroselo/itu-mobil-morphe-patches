@@ -1,3 +1,9 @@
+## [1.2.2](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.2.1...v1.2.2) (2026-12-20)
+
+### 🐛 Bug Fixes
+
+* remove double-inverting CSS filter in WebView dark mode ([ec9cd06](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/ec9cd0630d1f4f14f9109ae76c9ad145b2fcc87b))
+
 ## [1.2.1](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.2.0...v1.2.1) (2026-12-20)
 
 ### 🐛 Bug Fixes
