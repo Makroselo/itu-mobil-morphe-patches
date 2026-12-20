@@ -22,6 +22,15 @@ Click the button below, or manually add this repo url to Morphe Manager: https:/
   <img src=".github/assets/add-to-morphe.svg" alt="Add to Morphe" height="48">
 </a>
 
+#### Step-by-step installation (fixes `INSTALL_FAILED_MISSING_SPLIT`)
+Play Store distributes İTÜ Mobil as **split APKs**, so regular APK extractors only export `base.apk` and cause `INSTALL_FAILED_MISSING_SPLIT`.
+1. Install [AntiSplit-M](https://github.com/AbdurazaaqMohammed/AntiSplit-M) on your phone.
+2. Open **AntiSplit-M** → **Select from installed apps** → **İTÜ Mobil** → save as a single merged `.apk`.
+3. Uninstall the original Play Store **İTÜ Mobil** app (required due to signature change).
+4. Open **Morphe Manager**, select the merged `.apk`, apply the patches, and install.
+
+> **TR:** Play Store uygulamayı parçalı (split APK) indirdiği için normal APK çıkarıcılar `INSTALL_FAILED_MISSING_SPLIT` hatası verir. [AntiSplit-M](https://github.com/AbdurazaaqMohammed/AntiSplit-M) ile **İTÜ Mobil**'i tek parça `.apk` olarak kaydedin, orijinal uygulamayı kaldırın, ardından oluşan `.apk` dosyasını **Morphe Manager** ile yamalayıp kurun.
+
 ## 🩹 Patches list
 
 <!-- PATCHES_START -->
