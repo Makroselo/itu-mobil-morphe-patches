@@ -1310,6 +1310,8 @@ public final class AutoTopUpHelper {
         TextView addScAnchorLabel;
         int addScAnchorOrder = -1;
         boolean hasAddScMarker;
+        boolean hasHomeMarker;
+        TextView eventsLabel;
         int webViewOrder = -1;
         int drawerOrder = -1;
         boolean hasNativeLogin;
@@ -1336,6 +1338,8 @@ public final class AutoTopUpHelper {
             addScAnchorLabel = null;
             addScAnchorOrder = -1;
             hasAddScMarker = false;
+            hasHomeMarker = false;
+            eventsLabel = null;
             webViewOrder = -1;
             drawerOrder = -1;
             hasNativeLogin = false;
@@ -1905,11 +1909,12 @@ public final class AutoTopUpHelper {
                         && profileOrder > res.homeBalanceOrder;
 
                 boolean onAddScScreen = !onProfile
+                        && !res.hasHomeMarker
+                        && res.homeBalanceLabel == null
                         && res.drawerOrder < 0
                         && res.addScAnchorLabel != null
                         && res.hasAddScMarker
-                        && res.addScAnchorOrder > res.webViewOrder
-                        && res.addScAnchorOrder > res.homeBalanceOrder;
+                        && res.addScAnchorOrder > res.webViewOrder;
 
                 boolean onHome = !onProfile
                         && !onAddScScreen
@@ -1958,6 +1963,8 @@ public final class AutoTopUpHelper {
                     detectedDarkMode = isLightColor(res.infoRowLabel.getCurrentTextColor());
                 } else if (res.portalMenuLabel != null) {
                     detectedDarkMode = isLightColor(res.portalMenuLabel.getCurrentTextColor());
+                } else if (res.eventsLabel != null) {
+                    detectedDarkMode = isLightColor(res.eventsLabel.getCurrentTextColor());
                 } else if (res.addShortcutCardLabel != null) {
                     detectedDarkMode = isLightColor(res.addShortcutCardLabel.getCurrentTextColor());
                 } else if (res.addScAnchorLabel != null) {
@@ -2937,6 +2944,12 @@ public final class AutoTopUpHelper {
                             } else if (low.equals("your card balance") || low.equals("kart bakiyeniz")) {
                                 res.homeBalanceLabel = (TextView) v;
                                 res.homeBalanceOrder = myOrder;
+                                res.hasHomeMarker = true;
+                            } else if (low.equals("events") || low.equals("etkinlikler")) {
+                                res.eventsLabel = (TextView) v;
+                                res.hasHomeMarker = true;
+                            } else if (low.contains("you can add shortcut") || low.contains("buradan kısayol ekleyebilirsiniz") || low.contains("please login to display")) {
+                                res.hasHomeMarker = true;
                             } else if (low.equals("logout") || low.equals("oturumu kapat") || low.equals("oturum kapat") || low.equals("çıkış yap") || low.equals("çıkış") || low.equals("cikis yap")) {
                                 res.logoutText = (TextView) v;
                                 res.logoutOrder = myOrder;
