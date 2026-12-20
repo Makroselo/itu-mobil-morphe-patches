@@ -1377,11 +1377,6 @@ public final class AutoTopUpHelper {
         private ViewGroup lastBarParent;
         private Drawable origBarBg;
         private int lastBarState = -1;
-        private View lastProfBalBox;
-        private Drawable origProfBalBg;
-        private View lastProfCloudBox;
-        private Drawable origProfCloudBg;
-        private Boolean appliedProfTileDark = null;
         private int appliedMealPrice = -1;
         private int lastCardLeft = -1;
         private int lastCardWidth = -1;
@@ -2758,49 +2753,6 @@ public final class AutoTopUpHelper {
             applyLanguage(getLang());
             applyTheme(dark);
             refreshRuleSummary();
-
-            // Tone down loud Profile green/blue tiles in Dark Mode
-            try {
-                View balTile = res.balanceValue != null && res.balanceValue.getParent() instanceof View
-                        ? (View) res.balanceValue.getParent()
-                        : (res.cardBalanceLabel != null && res.cardBalanceLabel.getParent() instanceof View
-                        ? (View) res.cardBalanceLabel.getParent() : null);
-                if (balTile != null) {
-                    if (lastProfBalBox != balTile) {
-                        lastProfBalBox = balTile;
-                        origProfBalBg = balTile.getBackground();
-                        appliedProfTileDark = null;
-                        lastProfCloudBox = null;
-                        origProfCloudBg = null;
-                        if (balTile.getParent() instanceof ViewGroup) {
-                            ViewGroup row = (ViewGroup) balTile.getParent();
-                            for (int i = 0; i < row.getChildCount(); i++) {
-                                View sib = row.getChildAt(i);
-                                if (sib != balTile && sib.getWidth() > dp(activity, 80)) {
-                                    lastProfCloudBox = sib;
-                                    origProfCloudBg = sib.getBackground();
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                    if (appliedProfTileDark == null || appliedProfTileDark != dark) {
-                        appliedProfTileDark = dark;
-                        if (dark) {
-                            balTile.setBackgroundColor(Color.parseColor("#2E7D32"));
-                            if (lastProfCloudBox != null) {
-                                lastProfCloudBox.setBackgroundColor(Color.parseColor("#1565C0"));
-                            }
-                        } else {
-                            balTile.setBackground(origProfBalBg);
-                            if (lastProfCloudBox != null) {
-                                lastProfCloudBox.setBackground(origProfCloudBg);
-                            }
-                        }
-                    }
-                }
-            } catch (Throwable ignored) {
-            }
 
             if (res.balanceValue != null && res.balanceValue.getText() != null) {
                 double parsed = parseDoubleSafe(res.balanceValue.getText().toString(), -1.0);
