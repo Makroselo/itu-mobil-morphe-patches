@@ -78,6 +78,7 @@ public final class AutoTopUpHelper {
     private static volatile String detectedLang = null;
     private static volatile long lastAutoLoginMs = 0L;
     private static volatile String lastCustomTabUrl = null;
+    private static volatile double sessionFreshBalance = -1.0;
     private static volatile long lastCustomTabMs = 0L;
 
     private static final WeakHashMap<WebView, QuickTopUpBridge> BRIDGED_WEBVIEWS = new WeakHashMap<WebView, QuickTopUpBridge>();
@@ -504,6 +505,12 @@ public final class AutoTopUpHelper {
                 .apply();
     }
 
+    public static void setSessionFreshBalance(double bal) {
+        if (bal >= 0 && !Double.isNaN(bal) && !Double.isInfinite(bal)) {
+            sessionFreshBalance = bal;
+        }
+    }
+
     public static void saveMealPrice(Context ctx, String mealPrice) {
         double mp = parseDoubleSafe(mealPrice, -1);
         if (mp <= 0) return;
@@ -915,6 +922,14 @@ public final class AutoTopUpHelper {
         @JavascriptInterface
         public void saveMealPrice(String price) {
             AutoTopUpHelper.saveMealPrice(appCtx, price);
+        }
+
+        @JavascriptInterface
+        public void reportBalance(String balanceStr) {
+            double b = AutoTopUpHelper.parseDoubleSafe(balanceStr, -1.0);
+            if (b >= 0) {
+                AutoTopUpHelper.setSessionFreshBalance(b);
+            }
         }
 
         @JavascriptInterface
@@ -2200,6 +2215,31 @@ public final class AutoTopUpHelper {
         private void updateHomeBar(ScanResult res) {
             TextView balVal = res.homeBalanceValue;
             double curBal = parseDoubleSafe(balVal.getText().toString(), -1.0);
+            double fresh = sessionFreshBalance;
+            if (fresh >= 0) {
+                if (curBal >= 0 && Math.abs(fresh - curBal) < 0.01) {
+                    sessionFreshBalance = -1.0;
+                } else {
+                    curBal = fresh;
+                    String formatted = formatNum(fresh);
+                    String newText = "₺" + formatted;
+                    CharSequence curCs = balVal.getText();
+                    if (curCs == null || !newText.equals(curCs.toString().trim())) {
+                        try {
+                            if (curCs instanceof android.text.Spanned) {
+                                android.text.SpannableStringBuilder ssb = new android.text.SpannableStringBuilder(curCs);
+                                ssb.replace(0, ssb.length(), newText);
+                                balVal.setText(ssb);
+                            } else {
+                                balVal.setText(newText);
+                            }
+                            balVal.requestLayout();
+                            balVal.invalidate();
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+            }
             if (curBal >= 0) lastBalance = curBal;
             lastHomeBalanceValue = balVal;
 
@@ -2357,7 +2397,10 @@ public final class AutoTopUpHelper {
 
             if (res.balanceValue != null && res.balanceValue.getText() != null) {
                 double parsed = parseDoubleSafe(res.balanceValue.getText().toString(), -1.0);
-                if (parsed >= 0) lastBalance = parsed;
+                if (parsed >= 0) {
+                    lastBalance = parsed;
+                    setSessionFreshBalance(parsed);
+                }
             }
             updateEqButtons(lastBalance);
 

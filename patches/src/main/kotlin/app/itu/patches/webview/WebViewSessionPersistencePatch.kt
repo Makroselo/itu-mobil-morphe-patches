@@ -197,7 +197,12 @@ val webViewSessionPersistencePatch = bytecodePatch(
                   });
                   var curBal = 0;
                   var mBal = txt.match(/YEMEKHANE BAK[İI]YE:\s*([\d.,]+)/i);
-                  if(mBal) curBal = parseFloat(mBal[1].replace(/\./g,'').replace(',','.')) || 0;
+                  if(mBal){
+                    curBal = parseFloat(mBal[1].replace(/\./g,'').replace(',','.')) || 0;
+                    if(window.ItuQuickTopUp && window.ItuQuickTopUp.reportBalance){
+                      window.ItuQuickTopUp.reportBalance(String(curBal));
+                    }
+                  }
 
                   if(balTable){
                     var pCard = cardOf(balTable) || balTable.parentElement;
