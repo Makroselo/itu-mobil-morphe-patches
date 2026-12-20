@@ -18,6 +18,7 @@ Community Morphe patches integrating İTÜ web services directly into İTÜ Mobi
   - Tapping the Card Balance bar on Home or balance tile on Profile opens Kampüs Kart directly inside the app.
   - **Quick Top-Up (`+` / `=`):** One-tap buttons to add fixed amounts or top up to a target balance.
   - **Home `Fill Up` button & color indicators:** Defaults to `Threshold: 240 ₺ · Target: 840 ₺ · Meal: 60 ₺`, with automatic meal price detection from İTÜ Portal.
+  - **Low balance notification:** Optional notification when your balance drops below the threshold (or below 1 meal price), with toggle inside `Edit`.
   - **Instant balance sync:** Updates the Home balance bar immediately after top-up without restarting the app.
   - **`Top up in Browser`:** Optional button to open Kampüs Kart in your default browser's Custom Tab (for browser-saved cards).
 - **İTÜ Portal Integration:**

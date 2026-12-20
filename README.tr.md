@@ -18,6 +18,7 @@
   - Ana Ekrandaki bakiye çubuğuna veya Profil'deki bakiyeye dokunarak Kampüs Kart doğrudan uygulama içinde açılır.
   - **Hızlı Yükleme (`+` / `=`):** Tek dokunuşla sabit tutar ekleme veya belirlenen hedef bakiyeye tamamlama.
   - **Ana Ekran `Tamamla` butonu & renk göstergeleri:** Varsayılan **`Alt: 240 ₺ · Hedef: 840 ₺ · Yemek: 60 ₺`**; İTÜ Portal'dan otomatik yemek fiyatı algılama destekli.
+  - **Düşük bakiye bildirimi:** Bakiye alt sınırın (veya 1 yemek fiyatının) altına düştüğünde isteğe bağlı bildirim gönderir (`Düzenle` ekranından açılıp kapatılabilir).
   - **Anında bakiye senkronizasyonu:** Yükleme sonrası Ana Ekran bakiyesi uygulamayı yeniden başlatmadan güncellenir.
   - **`Tarayıcıda Yükle`:** Tarayıcıda kayıtlı kartları kullanmak için varsayılan tarayıcının Custom Tab'ında açma seçeneği.
 - **İTÜ Portal Entegrasyonu:**

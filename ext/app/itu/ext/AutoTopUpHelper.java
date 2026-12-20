@@ -2,15 +2,21 @@ package app.itu.ext;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.security.keystore.KeyGenParameterSpec;
@@ -31,6 +37,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -61,6 +68,12 @@ public final class AutoTopUpHelper {
     private static final String KEY_THRESHOLD = "threshold";
     private static final String KEY_TARGET = "target";
     private static final String KEY_MEAL_PRICE = "meal_price";
+    private static final String KEY_NOTIFY_LOW = "notify_low";
+    private static final String KEY_NOTIFIED_LEVEL = "notified_level";
+    private static final String KEY_NOTIF_PERM_ASKED = "notif_perm_asked";
+    private static final String NOTIF_CHANNEL_ID = "itu_balance_alerts";
+    private static final int NOTIF_ID_LOW_BAL = 4201;
+    private static final int NOTIF_REQ_CODE = 9042;
     private static final String OVERLAY_TAG = "itu_quick_profile_overlay";
     private static final String HOME_BTN_TAG = "itu_home_fillup_btn";
     private static final String DRAWER_SUB_TAG = "itu_portal_sub_list";
@@ -502,7 +515,158 @@ public final class AutoTopUpHelper {
                 .putString(KEY_THRESHOLD, formatNum(th))
                 .putString(KEY_TARGET, formatNum(tg))
                 .putString(KEY_MEAL_PRICE, formatNum(mp))
+                .putInt(KEY_NOTIFIED_LEVEL, 0)
                 .apply();
+    }
+
+    public static boolean isNotifyLowEnabled(Context ctx) {
+        if (ctx == null) return false;
+        return prefs(ctx).getBoolean(KEY_NOTIFY_LOW, true);
+    }
+
+    public static void setNotifyLowEnabled(Context ctx, boolean enabled) {
+        if (ctx == null) return;
+        prefs(ctx).edit()
+                .putBoolean(KEY_NOTIFY_LOW, enabled)
+                .putInt(KEY_NOTIFIED_LEVEL, 0)
+                .apply();
+    }
+
+    private static boolean hasNotificationPermission(Context ctx) {
+        if (ctx == null) return false;
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return false;
+            if (Build.VERSION.SDK_INT >= 24 && !nm.areNotificationsEnabled()) {
+                return false;
+            }
+            if (Build.VERSION.SDK_INT >= 33) {
+                return ctx.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
+            }
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static void maybeRequestNotificationPermission(Activity activity, boolean force) {
+        if (activity == null || Build.VERSION.SDK_INT < 33) return;
+        try {
+            if (activity.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
+            SharedPreferences sp = prefs(activity);
+            if (!force && sp.getBoolean(KEY_NOTIF_PERM_ASKED, false)) return;
+            sp.edit().putBoolean(KEY_NOTIF_PERM_ASKED, true).apply();
+            activity.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, NOTIF_REQ_CODE);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void ensureNotificationChannel(Context ctx) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            boolean isEn = "en".equals(getLang());
+            NotificationChannel ch = new NotificationChannel(
+                    NOTIF_CHANNEL_ID,
+                    isEn ? "Card Balance Alerts" : "Kart Bakiye Uyarıları",
+                    NotificationManager.IMPORTANCE_DEFAULT);
+            ch.setDescription(isEn
+                    ? "Notifies when your İTÜ Card balance drops below threshold."
+                    : "İTÜ Kart bakiyeniz alt sınırın altına düştüğünde bildirim gönderir.");
+            nm.createNotificationChannel(ch);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void maybeNotifyLowBalance(Context ctx, double curBal) {
+        if (ctx == null || curBal < 0 || Double.isNaN(curBal) || Double.isInfinite(curBal)) return;
+        try {
+            if (!isNotifyLowEnabled(ctx)) return;
+            double th = parseDoubleSafe(getThreshold(ctx), 240);
+            double tg = parseDoubleSafe(getTarget(ctx), 840);
+            double mp = parseDoubleSafe(getMealPrice(ctx), 60);
+
+            int level = 0;
+            if (curBal < mp) level = 2;
+            else if (curBal <= th && th > 0) level = 1;
+
+            SharedPreferences sp = prefs(ctx);
+            int prevLevel = sp.getInt(KEY_NOTIFIED_LEVEL, 0);
+            if (level == 0) {
+                if (prevLevel != 0) {
+                    sp.edit().putInt(KEY_NOTIFIED_LEVEL, 0).apply();
+                }
+                return;
+            }
+            if (level <= prevLevel) return;
+
+            Context appCtx = ctx.getApplicationContext();
+            if (!hasNotificationPermission(appCtx)) {
+                if (ctx instanceof Activity) {
+                    maybeRequestNotificationPermission((Activity) ctx, false);
+                }
+                return;
+            }
+
+            ensureNotificationChannel(appCtx);
+            NotificationManager nm = (NotificationManager) appCtx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+
+            boolean isEn = "en".equals(getLang());
+            String balStr = formatNum(curBal);
+            String thStr = formatNum(th);
+            String tgStr = formatNum(tg);
+            String mpStr = formatNum(mp);
+
+            String title;
+            String body;
+            if (level == 2) {
+                title = isEn ? "İTÜ Card balance too low" : "İTÜ Kart bakiyesi yetersiz";
+                body = isEn
+                        ? ("Balance: " + balStr + " ₺ (1 meal: " + mpStr + " ₺). Tap to top up.")
+                        : ("Bakiye: " + balStr + " ₺ (1 yemek: " + mpStr + " ₺). Tamamlamak için dokun.");
+            } else {
+                title = isEn ? "İTÜ Card balance is low" : "İTÜ Kart bakiyesi düşük";
+                if (tg > curBal) {
+                    body = isEn
+                            ? ("Balance: " + balStr + " ₺ (Threshold: " + thStr + " ₺). Tap to top up to " + tgStr + " ₺.")
+                            : ("Bakiye: " + balStr + " ₺ (Alt sınır: " + thStr + " ₺). " + tgStr + " ₺'ye tamamlamak için dokun.");
+                } else {
+                    body = isEn
+                            ? ("Balance: " + balStr + " ₺ (Threshold: " + thStr + " ₺).")
+                            : ("Bakiye: " + balStr + " ₺ (Alt sınır: " + thStr + " ₺).");
+                }
+            }
+
+            Intent launch = appCtx.getPackageManager().getLaunchIntentForPackage(appCtx.getPackageName());
+            PendingIntent pi = null;
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+                if (Build.VERSION.SDK_INT >= 23) piFlags |= PendingIntent.FLAG_IMMUTABLE;
+                pi = PendingIntent.getActivity(appCtx, NOTIF_ID_LOW_BAL, launch, piFlags);
+            }
+
+            int smallIcon = appCtx.getApplicationInfo().icon;
+            if (smallIcon == 0) smallIcon = android.R.drawable.ic_dialog_info;
+
+            Notification.Builder nb = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(appCtx, NOTIF_CHANNEL_ID)
+                    : new Notification.Builder(appCtx);
+            nb.setSmallIcon(smallIcon)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setStyle(new Notification.BigTextStyle().bigText(body))
+                    .setAutoCancel(true);
+            if (pi != null) nb.setContentIntent(pi);
+
+            nm.notify(NOTIF_ID_LOW_BAL, nb.build());
+            sp.edit().putInt(KEY_NOTIFIED_LEVEL, level).apply();
+        } catch (Throwable ignored) {
+        }
     }
 
     public static void setSessionFreshBalance(double bal) {
@@ -660,6 +824,18 @@ public final class AutoTopUpHelper {
             mpRow.addView(btnAuto, alp);
             layout.addView(mpRow);
 
+            final CheckBox cbNotify = new CheckBox(uiCtx);
+            cbNotify.setText(isEn
+                    ? "Notify when balance drops below threshold"
+                    : "Bakiye alt sınırın altına düşünce bildirim gönder");
+            cbNotify.setTextColor(Color.parseColor("#333333"));
+            cbNotify.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            cbNotify.setChecked(isNotifyLowEnabled(uiCtx));
+            LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cbLp.topMargin = dp(uiCtx, 10);
+            layout.addView(cbNotify, cbLp);
+
             if (hasSavedLogin(uiCtx)) {
                 final Button btnClearLogin = new Button(uiCtx);
                 btnClearLogin.setText(isEn ? "Clear saved auto-login" : "Kayıtlı otomatik girişi sil");
@@ -719,7 +895,12 @@ public final class AutoTopUpHelper {
                                 return;
                             }
                             etTh.setError(null);
+                            boolean notifyOn = cbNotify.isChecked();
+                            setNotifyLowEnabled(uiCtx, notifyOn);
                             saveRule(uiCtx, formatNum(th), formatNum(tg), formatNum(mp));
+                            if (notifyOn && uiCtx instanceof Activity) {
+                                maybeRequestNotificationPermission((Activity) uiCtx, true);
+                            }
                             if (onSaved != null) onSaved.run();
                             Toast.makeText(uiCtx, isEn ? "Saved" : "Kaydedildi", Toast.LENGTH_SHORT).show();
                             dlg.dismiss();
@@ -929,6 +1110,7 @@ public final class AutoTopUpHelper {
             double b = AutoTopUpHelper.parseDoubleSafe(balanceStr, -1.0);
             if (b >= 0) {
                 AutoTopUpHelper.setSessionFreshBalance(b);
+                AutoTopUpHelper.maybeNotifyLowBalance(appCtx, b);
             }
         }
 
@@ -2240,7 +2422,10 @@ public final class AutoTopUpHelper {
                     }
                 }
             }
-            if (curBal >= 0) lastBalance = curBal;
+            if (curBal >= 0) {
+                lastBalance = curBal;
+                maybeNotifyLowBalance(activity, curBal);
+            }
             lastHomeBalanceValue = balVal;
 
             double th = parseDoubleSafe(getThreshold(activity), 240);
@@ -2400,6 +2585,7 @@ public final class AutoTopUpHelper {
                 if (parsed >= 0) {
                     lastBalance = parsed;
                     setSessionFreshBalance(parsed);
+                    maybeNotifyLowBalance(activity, parsed);
                 }
             }
             updateEqButtons(lastBalance);
