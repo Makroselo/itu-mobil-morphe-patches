@@ -1,3 +1,9 @@
+## [1.2.3](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.2.2...v1.2.3) (2026-12-20)
+
+### 🐛 Bug Fixes
+
+* restore drawer bottom scroll range and Add Shortcut screen custom shortcuts detection ([7f275a6](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/7f275a6de299399df803e7d8fbb7d0fead301cf2))
+
 ## [1.2.2](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.2.1...v1.2.2) (2026-12-20)
 
 ### 🐛 Bug Fixes
