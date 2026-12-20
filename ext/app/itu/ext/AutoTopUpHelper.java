@@ -302,6 +302,22 @@ public final class AutoTopUpHelper {
         return (r * 299 + g * 587 + b * 114) > 140000;
     }
 
+    private static int getEffectiveTextColor(TextView tv) {
+        if (tv == null) return Color.BLACK;
+        try {
+            CharSequence cs = tv.getText();
+            if (cs instanceof android.text.Spanned && cs.length() > 0) {
+                android.text.style.ForegroundColorSpan[] spans =
+                        ((android.text.Spanned) cs).getSpans(0, cs.length(), android.text.style.ForegroundColorSpan.class);
+                if (spans != null && spans.length > 0) {
+                    return spans[spans.length - 1].getForegroundColor();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return tv.getCurrentTextColor();
+    }
+
     private static void applyWebViewDarkMode(WebView webView, String url) {
         if (webView == null) return;
         try {
@@ -471,10 +487,19 @@ public final class AutoTopUpHelper {
         return u;
     }
 
+    private static int dialogTheme(Context ctx) {
+        return isDarkMode(ctx)
+                ? android.R.style.Theme_DeviceDefault_Dialog_Alert
+                : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
+    }
+
     public static void promptAddShortcut(final Context uiCtx, final String suggestedTitle, final String url) {
         if (uiCtx == null || url == null || !url.startsWith("http")) return;
         try {
             final boolean isEn = "en".equals(getLang());
+            boolean dlgDark = isDarkMode(uiCtx);
+            int lblColor = Color.parseColor(dlgDark ? "#D1D5DB" : "#444444");
+            int subColor = Color.parseColor(dlgDark ? "#9CA3AF" : "#6B7280");
             LinearLayout layout = new LinearLayout(uiCtx);
             layout.setOrientation(LinearLayout.VERTICAL);
             int pad = dp(uiCtx, 20);
@@ -482,7 +507,7 @@ public final class AutoTopUpHelper {
 
             TextView lbl = new TextView(uiCtx);
             lbl.setText(isEn ? "Shortcut name (under İTÜ Portal)" : "Kısayol adı (İTÜ Portal altında)");
-            lbl.setTextColor(Color.parseColor("#444444"));
+            lbl.setTextColor(lblColor);
             lbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             layout.addView(lbl);
 
@@ -498,7 +523,7 @@ public final class AutoTopUpHelper {
 
             TextView tvUrl = new TextView(uiCtx);
             tvUrl.setText(url);
-            tvUrl.setTextColor(Color.parseColor("#6B7280"));
+            tvUrl.setTextColor(subColor);
             tvUrl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
             tvUrl.setMaxLines(2);
             LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(
@@ -506,7 +531,7 @@ public final class AutoTopUpHelper {
             ulp.topMargin = dp(uiCtx, 6);
             layout.addView(tvUrl, ulp);
 
-            new AlertDialog.Builder(uiCtx)
+            new AlertDialog.Builder(uiCtx, dialogTheme(uiCtx))
                     .setTitle(isEn ? "Add Shortcut?" : "Kısayol Ekle?")
                     .setView(layout)
                     .setNegativeButton(isEn ? "Cancel" : "İptal", null)
@@ -784,6 +809,9 @@ public final class AutoTopUpHelper {
     public static void openRuleDialog(final Context uiCtx, final Runnable onSaved) {
         try {
             final boolean isEn = "en".equals(getLang());
+            boolean dlgDark = isDarkMode(uiCtx);
+            int lblColor = Color.parseColor(dlgDark ? "#D1D5DB" : "#444444");
+            int textColor = Color.parseColor(dlgDark ? "#F3F4F6" : "#333333");
             LinearLayout layout = new LinearLayout(uiCtx);
             layout.setOrientation(LinearLayout.VERTICAL);
             int pad = dp(uiCtx, 20);
@@ -791,7 +819,7 @@ public final class AutoTopUpHelper {
 
             TextView lblTh = new TextView(uiCtx);
             lblTh.setText(isEn ? "Threshold (₺)" : "Alt Sınır (₺)");
-            lblTh.setTextColor(Color.parseColor("#444444"));
+            lblTh.setTextColor(lblColor);
             lblTh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             layout.addView(lblTh);
 
@@ -802,7 +830,7 @@ public final class AutoTopUpHelper {
 
             TextView lblTg = new TextView(uiCtx);
             lblTg.setText(isEn ? "Target (₺)" : "Tamamlanacak (₺)");
-            lblTg.setTextColor(Color.parseColor("#444444"));
+            lblTg.setTextColor(lblColor);
             lblTg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -816,7 +844,7 @@ public final class AutoTopUpHelper {
 
             TextView lblMp = new TextView(uiCtx);
             lblMp.setText(isEn ? "Unit Meal Price (₺)" : "Birim Yemek Fiyatı (₺)");
-            lblMp.setTextColor(Color.parseColor("#444444"));
+            lblMp.setTextColor(lblColor);
             lblMp.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             LinearLayout.LayoutParams l3 = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -870,7 +898,7 @@ public final class AutoTopUpHelper {
             cbNotify.setText(isEn
                     ? "Notify when balance drops below threshold"
                     : "Bakiye alt sınırın altına düşünce bildirim gönder");
-            cbNotify.setTextColor(Color.parseColor("#333333"));
+            cbNotify.setTextColor(textColor);
             cbNotify.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             cbNotify.setChecked(isNotifyLowEnabled(uiCtx));
             LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(
@@ -908,7 +936,7 @@ public final class AutoTopUpHelper {
                 layout.addView(btnClearLogin, clp);
             }
 
-            final AlertDialog dlg = new AlertDialog.Builder(uiCtx)
+            final AlertDialog dlg = new AlertDialog.Builder(uiCtx, dialogTheme(uiCtx))
                     .setTitle(isEn ? "Home 'Fill Up' & Meal Settings" : "Tamamla ve Yemek Ayarları")
                     .setView(layout)
                     .setNegativeButton(isEn ? "Cancel" : "İptal", null)
@@ -965,7 +993,8 @@ public final class AutoTopUpHelper {
             info.setText(isEn
                     ? "Checking recent spending on İTÜ Portal..."
                     : "İTÜ Portal harcamaları kontrol ediliyor...");
-            info.setTextColor(Color.parseColor("#333333"));
+            boolean dlgDark = isDarkMode(uiCtx);
+            info.setTextColor(Color.parseColor(dlgDark ? "#E5E7EB" : "#333333"));
             info.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             int p = dp(uiCtx, 14);
             info.setPadding(p, p, p, dp(uiCtx, 8));
@@ -980,7 +1009,7 @@ public final class AutoTopUpHelper {
             final boolean[] dlgShown = new boolean[]{false};
             final int[] attempts = new int[]{0};
 
-            final AlertDialog dlg = new AlertDialog.Builder(uiCtx)
+            final AlertDialog dlg = new AlertDialog.Builder(uiCtx, dialogTheme(uiCtx))
                     .setTitle(isEn ? "Auto-Detect Meal Price" : "Yemek Fiyatını Otomatik Bul")
                     .setView(box)
                     .setNegativeButton(isEn ? "Close" : "Kapat", null)
@@ -1290,12 +1319,14 @@ public final class AutoTopUpHelper {
         TextView addShortcutCardLabel;
         int addShortcutCardOrder = -1;
         TextView addScAnchorLabel;
+        TextView addScPortalLabel;
         int addScAnchorOrder = -1;
         int addScAnchorTop = -1;
-        boolean hasAddScMarker;
+        int addScItemCount;
         boolean hasHomeMarker;
         TextView eventsLabel;
         int eventsOrder = -1;
+        TextView settingsLabel;
         int webViewOrder = -1;
         int drawerOrder = -1;
         boolean hasNativeLogin;
@@ -1321,12 +1352,14 @@ public final class AutoTopUpHelper {
             addShortcutCardLabel = null;
             addShortcutCardOrder = -1;
             addScAnchorLabel = null;
+            addScPortalLabel = null;
             addScAnchorOrder = -1;
             addScAnchorTop = -1;
-            hasAddScMarker = false;
+            addScItemCount = 0;
             hasHomeMarker = false;
             eventsLabel = null;
             eventsOrder = -1;
+            settingsLabel = null;
             webViewOrder = -1;
             drawerOrder = -1;
             hasNativeLogin = false;
@@ -1367,6 +1400,7 @@ public final class AutoTopUpHelper {
         private ViewGroup addScSubParent;
         private String lastAddScKey = "";
         private int lastAddScH = 0;
+        private int lastAddScTop = -1;
         private int lastAddScW = -1;
         private LinearLayout homePinnedList;
         private ViewGroup homePinnedParent;
@@ -1894,7 +1928,7 @@ public final class AutoTopUpHelper {
                 boolean onAddScScreen = !onProfile
                         && res.drawerOrder < 0
                         && res.addScAnchorLabel != null
-                        && res.hasAddScMarker
+                        && res.addScItemCount >= 3
                         && res.addScAnchorTop >= 0
                         && res.addScAnchorTop < (int) (res.contentHeight * 0.45f)
                         && res.addScAnchorOrder > res.webViewOrder
@@ -1943,16 +1977,18 @@ public final class AutoTopUpHelper {
                     }
                 }
 
-                if (res.infoRowLabel != null) {
-                    detectedDarkMode = isLightColor(res.infoRowLabel.getCurrentTextColor());
+                if (res.settingsLabel != null) {
+                    detectedDarkMode = isLightColor(getEffectiveTextColor(res.settingsLabel));
+                } else if (res.infoRowLabel != null) {
+                    detectedDarkMode = isLightColor(getEffectiveTextColor(res.infoRowLabel));
                 } else if (res.portalMenuLabel != null) {
-                    detectedDarkMode = isLightColor(res.portalMenuLabel.getCurrentTextColor());
+                    detectedDarkMode = isLightColor(getEffectiveTextColor(res.portalMenuLabel));
                 } else if (res.eventsLabel != null) {
-                    detectedDarkMode = isLightColor(res.eventsLabel.getCurrentTextColor());
+                    detectedDarkMode = isLightColor(getEffectiveTextColor(res.eventsLabel));
                 } else if (res.addShortcutCardLabel != null) {
-                    detectedDarkMode = isLightColor(res.addShortcutCardLabel.getCurrentTextColor());
+                    detectedDarkMode = isLightColor(getEffectiveTextColor(res.addShortcutCardLabel));
                 } else if (res.addScAnchorLabel != null) {
-                    detectedDarkMode = isLightColor(res.addScAnchorLabel.getCurrentTextColor());
+                    detectedDarkMode = isLightColor(getEffectiveTextColor(res.addScAnchorLabel));
                 }
 
                 if (onProfile) {
@@ -2124,7 +2160,7 @@ public final class AutoTopUpHelper {
                         @Override
                         public boolean onLongClick(View v) {
                             boolean isEn = "en".equals(getLang());
-                            new AlertDialog.Builder(activity)
+                            new AlertDialog.Builder(activity, dialogTheme(activity))
                                     .setTitle(isEn ? "Remove shortcut?" : "Kısayolu kaldır?")
                                     .setMessage(sc.title)
                                     .setNegativeButton(isEn ? "Cancel" : "İptal", null)
@@ -2190,6 +2226,10 @@ public final class AutoTopUpHelper {
                 if (!(up.getParent() instanceof ViewGroup)) break;
                 ViewGroup p = (ViewGroup) up.getParent();
                 if (p == content) break;
+                if (up instanceof ViewGroup) {
+                    ((ViewGroup) up).setClipChildren(false);
+                    ((ViewGroup) up).setClipToPadding(false);
+                }
                 if (p.getClass().getSimpleName().contains("Scroll")) {
                     if (up.getPaddingBottom() != lastDrawerSubH) {
                         up.setPadding(up.getPaddingLeft(), up.getPaddingTop(), up.getPaddingRight(), lastDrawerSubH);
@@ -2203,11 +2243,12 @@ public final class AutoTopUpHelper {
         }
 
         private void updateAddShortcutScreen(ScanResult res) {
-            TextView anchorTv = res.addScAnchorLabel;
+            TextView anchorTv = res.addScPortalLabel != null ? res.addScPortalLabel : res.addScAnchorLabel;
             if (anchorTv == null || !(anchorTv.getParent() instanceof View)) return;
             View anchorRow = (View) anchorTv.getParent();
             if (!(anchorRow.getParent() instanceof ViewGroup)) return;
             ViewGroup listContainer = (ViewGroup) anchorRow.getParent();
+            int insertTop = (res.addScPortalLabel != null) ? anchorRow.getBottom() : 0;
 
             List<PortalShortcut> unpinned = getPortalShortcutsByPinned(activity, false);
             if (unpinned.isEmpty()) {
@@ -2229,11 +2270,22 @@ public final class AutoTopUpHelper {
                 addScSubList = new LinearLayout(activity);
                 addScSubList.setTag(ADD_SC_SUB_TAG);
                 addScSubList.setOrientation(LinearLayout.VERTICAL);
-                addScSubList.setBackgroundColor(Color.WHITE);
             }
             if (addScSubParent != listContainer) {
                 if (addScSubList.getParent() instanceof ViewGroup) {
-                    ((ViewGroup) addScSubList.getParent()).removeView(addScSubList);
+                    try {
+                        ((ViewGroup) addScSubList.getParent()).removeView(addScSubList);
+                    } catch (Throwable ignored) {}
+                }
+                if (addScSubList.getParent() != null) {
+                    addScSubList = null;
+                    addScSubParent = null;
+                    lastAddScKey = "";
+                    lastAddScH = 0;
+                    lastAddScTop = -1;
+                    lastAddScW = -1;
+                    updateAddShortcutScreen(res);
+                    return;
                 }
                 listContainer.addView(addScSubList, new ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -2243,7 +2295,8 @@ public final class AutoTopUpHelper {
 
             boolean isEn = "en".equals(getLang());
             boolean dark = isDarkMode(activity);
-            StringBuilder keySb = new StringBuilder((isEn ? "en|" : "tr|") + (dark ? "d|" : "l|"));
+            boolean underPortal = (res.addScPortalLabel != null);
+            StringBuilder keySb = new StringBuilder((isEn ? "en|" : "tr|") + (dark ? "d|" : "l|") + (underPortal ? "p|" : "t|"));
             for (PortalShortcut sc : unpinned) {
                 keySb.append(sc.title).append('\t').append(sc.url).append('\n');
             }
@@ -2252,39 +2305,41 @@ public final class AutoTopUpHelper {
             if (!curKey.equals(lastAddScKey)) {
                 lastAddScKey = curKey;
                 rebuilt = true;
-                addScSubList.setBackgroundColor(dark ? Color.parseColor("#161616") : Color.WHITE);
+                addScSubList.setBackgroundColor(Color.parseColor(dark ? "#161616" : (underPortal ? "#F8FAFC" : "#FFFFFF")));
                 addScSubList.removeAllViews();
                 for (int i = 0; i < unpinned.size(); i++) {
                     final PortalShortcut sc = unpinned.get(i);
                     LinearLayout row = new LinearLayout(activity);
                     row.setOrientation(LinearLayout.HORIZONTAL);
                     row.setGravity(Gravity.CENTER_VERTICAL);
-                    row.setPadding(dp(activity, 24), dp(activity, 14), dp(activity, 20), dp(activity, 14));
+                    row.setPadding(dp(activity, underPortal ? 52 : 24), dp(activity, 13), dp(activity, 20), dp(activity, 13));
                     row.setClickable(true);
                     row.setFocusable(true);
 
                     TextView iconTv = new TextView(activity);
                     iconTv.setText("↳");
                     iconTv.setTextColor(Color.parseColor(dark ? "#3B82F6" : "#2563EB"));
-                    iconTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+                    iconTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, underPortal ? 15 : 18);
                     iconTv.setGravity(Gravity.CENTER);
-                    iconTv.setPadding(0, 0, dp(activity, 16), 0);
+                    iconTv.setPadding(0, 0, dp(activity, underPortal ? 10 : 16), 0);
                     row.addView(iconTv);
 
                     TextView titleTv = new TextView(activity);
                     titleTv.setText(sc.title);
                     titleTv.setTextColor(Color.parseColor(dark ? "#F3F4F6" : "#111827"));
                     titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-                    titleTv.setTypeface(titleTv.getTypeface(), Typeface.BOLD);
+                    if (!underPortal) titleTv.setTypeface(titleTv.getTypeface(), Typeface.BOLD);
                     titleTv.setSingleLine(true);
                     row.addView(titleTv, new LinearLayout.LayoutParams(
                             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-                    TextView badgeTv = new TextView(activity);
-                    badgeTv.setText("İTÜ Portal");
-                    badgeTv.setTextColor(Color.parseColor(dark ? "#60A5FA" : "#2563EB"));
-                    badgeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-                    row.addView(badgeTv);
+                    if (!underPortal) {
+                        TextView badgeTv = new TextView(activity);
+                        badgeTv.setText("İTÜ Portal");
+                        badgeTv.setTextColor(Color.parseColor(dark ? "#60A5FA" : "#2563EB"));
+                        badgeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+                        row.addView(badgeTv);
+                    }
 
                     row.setOnClickListener(new View.OnClickListener() {
                         @Override
@@ -2305,8 +2360,10 @@ public final class AutoTopUpHelper {
 
                     View div = new View(activity);
                     div.setBackgroundColor(Color.parseColor(dark ? "#2A2A2A" : "#E5E7EB"));
-                    addScSubList.addView(div, new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(activity, 0.7f))));
+                    LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(activity, 0.7f)));
+                    if (underPortal) dlp.leftMargin = dp(activity, 48);
+                    addScSubList.addView(div, dlp);
                 }
             }
 
@@ -2318,7 +2375,11 @@ public final class AutoTopUpHelper {
                         View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
                 lastAddScH = addScSubList.getMeasuredHeight();
                 lastAddScW = listW;
-                addScSubList.layout(0, 0, listW, lastAddScH);
+                lastAddScTop = insertTop;
+                addScSubList.layout(0, insertTop, listW, insertTop + lastAddScH);
+            } else if (lastAddScTop != insertTop) {
+                lastAddScTop = insertTop;
+                addScSubList.layout(0, insertTop, listW, insertTop + lastAddScH);
             }
             addScSubList.setTranslationX(0f);
             addScSubList.setTranslationY(0f);
@@ -2332,13 +2393,33 @@ public final class AutoTopUpHelper {
             for (int i = 0; i < cnt; i++) {
                 View ch = listContainer.getChildAt(i);
                 if (ch == addScSubList) continue;
-                if (Math.abs(ch.getTranslationY() - lastAddScH) > 1f) {
-                    ch.setTranslationY(lastAddScH);
+                if (ch.getTop() >= insertTop) {
+                    if (Math.abs(ch.getTranslationY() - lastAddScH) > 1f) {
+                        ch.setTranslationY(lastAddScH);
+                    }
+                } else if (ch.getTranslationY() != 0f) {
+                    ch.setTranslationY(0f);
                 }
             }
             extendCardBottom(listContainer, lastAddScH);
-            if (listContainer.getParent() instanceof View) {
-                extendCardBottom((View) listContainer.getParent(), lastAddScH);
+            View up = listContainer;
+            for (int k = 0; k < 4; k++) {
+                if (!(up.getParent() instanceof ViewGroup)) break;
+                ViewGroup p = (ViewGroup) up.getParent();
+                if (p == content) break;
+                if (up instanceof ViewGroup) {
+                    ((ViewGroup) up).setClipChildren(false);
+                    ((ViewGroup) up).setClipToPadding(false);
+                }
+                if (p.getClass().getSimpleName().contains("Scroll")) {
+                    if (up.getPaddingBottom() != lastAddScH) {
+                        up.setPadding(up.getPaddingLeft(), up.getPaddingTop(), up.getPaddingRight(), lastAddScH);
+                    }
+                    extendCardBottom(up, lastAddScH);
+                    break;
+                }
+                extendCardBottom(up, lastAddScH);
+                up = p;
             }
         }
 
@@ -2386,7 +2467,16 @@ public final class AutoTopUpHelper {
             }
             if (homePinnedParent != cardsContainer) {
                 if (homePinnedList.getParent() instanceof ViewGroup) {
-                    ((ViewGroup) homePinnedList.getParent()).removeView(homePinnedList);
+                    try {
+                        ((ViewGroup) homePinnedList.getParent()).removeView(homePinnedList);
+                    } catch (Throwable ignored) {}
+                }
+                if (homePinnedList.getParent() != null) {
+                    homePinnedList = null;
+                    homePinnedParent = null;
+                    lastHomePinnedKey = "";
+                    updateHomePinnedShortcuts(res);
+                    return;
                 }
                 cardsContainer.addView(homePinnedList, new ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -2470,7 +2560,7 @@ public final class AutoTopUpHelper {
                         @Override
                         public boolean onLongClick(View v) {
                             boolean en = "en".equals(getLang());
-                            new AlertDialog.Builder(activity)
+                            new AlertDialog.Builder(activity, dialogTheme(activity))
                                     .setTitle(en ? "Remove from Home?" : "Ana ekrandan kaldır?")
                                     .setMessage(sc.title)
                                     .setNegativeButton(en ? "Cancel" : "İptal", null)
@@ -2526,7 +2616,7 @@ public final class AutoTopUpHelper {
                     if (Math.abs(ch.getTranslationY() - lastHomePinnedH) > 1f) {
                         ch.setTranslationY(lastHomePinnedH);
                     }
-                } else if (!sameColumn && ch.getTranslationY() != 0f) {
+                } else if (ch.getTranslationY() != 0f) {
                     ch.setTranslationY(0f);
                 }
             }
@@ -2918,6 +3008,8 @@ public final class AutoTopUpHelper {
                                 res.eventsLabel = (TextView) v;
                                 res.eventsOrder = myOrder;
                                 res.hasHomeMarker = true;
+                            } else if (low.equals("select theme") || low.equals("tema seç") || low.equals("tema seçimi") || low.equals("select language") || low.equals("dil seç")) {
+                                res.settingsLabel = (TextView) v;
                             } else if (low.contains("you can add shortcut") || low.contains("buradan kısayol ekleyebilirsiniz") || low.contains("please login to display")) {
                                 res.hasHomeMarker = true;
                             } else if (low.equals("logout") || low.equals("oturumu kapat") || low.equals("oturum kapat") || low.equals("çıkış yap") || low.equals("çıkış") || low.equals("cikis yap")) {
@@ -2930,12 +3022,33 @@ public final class AutoTopUpHelper {
                             } else if (low.equals("add shortcut") || low.equals("kısayol ekle")) {
                                 res.addShortcutCardLabel = (TextView) v;
                                 res.addShortcutCardOrder = myOrder;
-                            } else if (low.equals("profile") || low.equals("profil")) {
-                                res.addScAnchorLabel = (TextView) v;
-                                res.addScAnchorOrder = myOrder;
-                                res.addScAnchorTop = res.tmpLoc[1] - contentLoc[1];
-                            } else if (low.equals("pharmacy") || low.equals("eczane") || low.equals("prospective student") || low.equals("aday öğrenci") || low.equals("services") || low.equals("hizmetler")) {
-                                res.hasAddScMarker = true;
+                            } else if (low.equals("itü webpage") || low.equals("itu webpage") || low.equals("itü web sayfası")
+                                    || low.equals("itü portal") || low.equals("itu portal")
+                                    || low.equals("cafeteria") || low.equals("yemekhane")
+                                    || low.equals("shuttle") || low.equals("ring")
+                                    || low.equals("kepler öbs") || low.equals("ninova")
+                                    || low.equals("radyo") || low.equals("emergency") || low.equals("acil durum")
+                                    || low.equals("weather forecast") || low.equals("hava durumu")
+                                    || low.equals("maps") || low.equals("haritalar")
+                                    || low.equals("library") || low.equals("kütüphane")
+                                    || low.equals("webmail") || low.equals("notifications") || low.equals("bildirimler")
+                                    || low.equals("pharmacy") || low.equals("eczane")
+                                    || low.equals("prospective student") || low.equals("aday öğrenci")
+                                    || low.equals("services") || low.equals("hizmetler")
+                                    || low.equals("profile") || low.equals("profil")) {
+                                int relY = res.tmpLoc[1] - contentLoc[1];
+                                if (relY >= 0 && relY < (int) (res.contentHeight * 0.85f)) {
+                                    res.addScItemCount++;
+                                    if (res.drawerOrder < 0 && (low.equals("itü portal") || low.equals("itu portal"))) {
+                                        res.addScPortalLabel = (TextView) v;
+                                    }
+                                    if (relY < (int) (res.contentHeight * 0.45f)
+                                            && (res.addScAnchorLabel == null || relY < res.addScAnchorTop)) {
+                                        res.addScAnchorLabel = (TextView) v;
+                                        res.addScAnchorOrder = myOrder;
+                                        res.addScAnchorTop = relY;
+                                    }
+                                }
                             } else if (low.equals("itü number") || low.equals("itu number") || low.equals("itü numarası") || low.equals("itü numara") || low.equals("itü no")) {
                                 res.infoRowLabel = (TextView) v;
                             } else if (low.contains("@itu.edu.tr")) {
