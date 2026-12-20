@@ -6,15 +6,24 @@ Morphe patches for **İTÜ Mobil** (`com.v2.itumobil` v4.2.1).
 
 ## ❓ About
 
-Community Morphe patches adding quality-of-life improvements to İTÜ Mobil:
-- **Kepler Auto Select Latest Semester:** Automatically selects the latest semester in Kepler grade and course screens.
-- **ITU Kart Top-Up Shortcut:** Tapping the Card Balance bar on Home or balance tile on Profile opens Kampüs Kart directly inside the app.
-- **ITU Portal Menu Shortcut:** Replaces İTÜ 250th Anniversary with İTÜ Portal (in Drawer, Home Add Shortcut, and long-press custom sub-shortcuts).
-- **WebView Session Persistence, Quick Top-Up & Auto-Login:**
-  - Persistent cookies and Autofill support across WebViews.
-  - Optional **"Beni Hatırla / Remember Me"** with **Android Keystore (AES-256-GCM)** encrypted storage for `girisv3.itu.edu.tr` and `webmail.itu.edu.tr`, automatically cleared on logout.
-  - Quick Top-Up buttons (`+` / `=`), meal price auto-detection from İTÜ Portal, and Home `Fill Up / Tamamla` button with color indicators.
-  - In-app Sanal POS redirection from İTÜ Portal.
+Community Morphe patches integrating İTÜ web services directly into İTÜ Mobil with quality-of-life improvements:
+
+- **İTÜ Portal Integration:**
+  - Replaces `İTÜ 250th Anniversary` with **İTÜ Portal** in the Drawer and Home `Add Shortcut` screen.
+  - Long-press any card/link inside Portal to add custom sub-shortcuts (listed under **İTÜ Portal** or pinned to Home).
+  - Opens **Sanal POS İşlemleri** directly inside the app instead of an external browser.
+- **Kampüs Kart Integration:**
+  - Tapping the Card Balance bar on Home or balance tile on Profile opens Kampüs Kart directly inside the app.
+  - **Quick Top-Up (`+` / `=`):** One-tap buttons to add fixed amounts or top up to a target balance.
+  - **Home `Fill Up` button & color indicators:** Defaults to `Threshold: 240 ₺ · Target: 840 ₺ · Meal: 60 ₺`, with automatic meal price detection from İTÜ Portal.
+  - **Instant balance sync:** Updates the Home balance bar immediately after top-up without restarting the app.
+  - **`Top up in Browser`:** Optional button to open Kampüs Kart in your default browser's Custom Tab (for browser-saved cards).
+- **Webmail & Auto-Login (Remember Me):**
+  - Persistent cookies and system Autofill support across WebViews so you don't have to sign in every time.
+  - Optional **"Remember Me"** with **Android Keystore (AES-256-GCM)** encrypted storage for `girisv3.itu.edu.tr` and `webmail.itu.edu.tr` (automatically cleared on logout).
+  - Auto-submit when filled via a password manager.
+- **Kepler Auto Select Latest Semester:**
+  - Automatically selects the latest semester in Kepler grade and course screens.
 
 ### How to use these patches
 
