@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-20T20:02:00",
-  "description": "## [1.1.0](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.0.1...v1.1.0) (2026-12-20)\n\n### ✨ New Features\n\n* add low balance notification when balance drops below threshold ([413ec18](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/413ec1852fa51ae0467a1e2a53a8ad6d2c1e84f5))",
-  "download_url": "https://github.com/Makroselo/itu-mobil-morphe-patches/releases/download/v1.1.0/patches-1.1.0.mpp",
+  "created_at": "2026-12-20T20:26:39",
+  "description": "## [1.2.0](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.1.0...v1.2.0) (2026-12-20)\n\n### ✨ New Features\n\n* add dark mode theming for injected UI and WebViews, fix drawer taps and Home page 2 shortcut shift ([a004ed2](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/a004ed2cdc2d5db769438adddb57e724ec22bc60))",
+  "download_url": "https://github.com/Makroselo/itu-mobil-morphe-patches/releases/download/v1.2.0/patches-1.2.0.mpp",
   "signature_download_url": "",
-  "version": "1.1.0"
+  "version": "1.2.0"
 }
