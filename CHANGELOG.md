@@ -1,3 +1,9 @@
+## [1.0.1](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.0.0...v1.0.1) (2026-12-20)
+
+### 🐛 Bug Fixes
+
+* sync fresh balance to Home screen bar immediately ([cd116d4](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/cd116d4649c282d8775a75c1957601de0f9c203d))
+
 ## 1.0.0 (2026-12-20)
 
 ### ✨ New Features
