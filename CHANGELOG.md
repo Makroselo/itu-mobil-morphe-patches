@@ -1,3 +1,9 @@
+## [1.1.0](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.0.1...v1.1.0) (2026-12-20)
+
+### ✨ New Features
+
+* add low balance notification when balance drops below threshold ([413ec18](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/413ec1852fa51ae0467a1e2a53a8ad6d2c1e84f5))
+
 ## [1.0.1](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.0.0...v1.0.1) (2026-12-20)
 
 ### 🐛 Bug Fixes
