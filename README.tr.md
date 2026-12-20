@@ -8,22 +8,22 @@
 
 İTÜ web servislerini doğrudan İTÜ Mobil'e entegre eden ve günlük kullanımı kolaylaştıran topluluk Morphe yamaları:
 
-- **İTÜ Portal Entegrasyonu:**
-  - Yan menüde ve `Kısayol Ekle` ekranında `İTÜ 250. Yıl` yerine **İTÜ Portal** eklenir.
-  - Portal içindeki kartlara/bağlantılara uzun basarak özel alt kısayol eklenebilir (yan menüde **İTÜ Portal** altında listelenir ve Ana Ekrana sabitlenebilir).
-  - Portal içindeki **`Sanal POS İşlemleri`** kartı harici tarayıcı yerine uygulama içinde açılır.
-- **Kampüs Kart Entegrasyonu:**
-  - Ana Ekrandaki bakiye çubuğuna veya Profil'deki bakiyeye dokunarak Kampüs Kart doğrudan uygulama içinde açılır.
-  - **Hızlı Yükleme (`+` / `=`):** Tek dokunuşla sabit tutar ekleme veya belirlenen hedef bakiyeye tamamlama.
-  - **Ana Ekran `Tamamla` butonu & renk göstergeleri:** Varsayılan **`Alt: 240 ₺ · Hedef: 840 ₺ · Yemek: 60 ₺`**; İTÜ Portal'dan otomatik yemek fiyatı algılama destekli.
-  - **Anında bakiye senkronizasyonu:** Yükleme sonrası Ana Ekran bakiyesi uygulamayı yeniden başlatmadan güncellenir.
-  - **`Tarayıcıda Yükle`:** Tarayıcıda kayıtlı kartları kullanmak için varsayılan tarayıcının Custom Tab'ında açma seçeneği.
 - **Webmail & Otomatik Giriş (Beni Hatırla):**
   - WebView çerezleri kalıcı tutulur ve sistem Autofill etkinleştirilir; her seferinde tekrar giriş sormaz.
   - `girisv3.itu.edu.tr` ve `webmail.itu.edu.tr` için isteğe bağlı **"Beni Hatırla"** (**Android Keystore / AES-256-GCM** şifreli saklama; çıkışta otomatik silinir).
   - Parola yöneticisiyle otomatik doldurulduğunda formu otomatik gönderir.
 - **Kepler Otomatik Son Dönem Seçimi:**
   - Kepler not ve ders ekranlarında en son dönem otomatik olarak seçilir.
+- **Kampüs Kart Entegrasyonu:**
+  - Ana Ekrandaki bakiye çubuğuna veya Profil'deki bakiyeye dokunarak Kampüs Kart doğrudan uygulama içinde açılır.
+  - **Hızlı Yükleme (`+` / `=`):** Tek dokunuşla sabit tutar ekleme veya belirlenen hedef bakiyeye tamamlama.
+  - **Ana Ekran `Tamamla` butonu & renk göstergeleri:** Varsayılan **`Alt: 240 ₺ · Hedef: 840 ₺ · Yemek: 60 ₺`**; İTÜ Portal'dan otomatik yemek fiyatı algılama destekli.
+  - **Anında bakiye senkronizasyonu:** Yükleme sonrası Ana Ekran bakiyesi uygulamayı yeniden başlatmadan güncellenir.
+  - **`Tarayıcıda Yükle`:** Tarayıcıda kayıtlı kartları kullanmak için varsayılan tarayıcının Custom Tab'ında açma seçeneği.
+- **İTÜ Portal Entegrasyonu:**
+  - Yan menüde ve `Kısayol Ekle` ekranında `İTÜ 250. Yıl` yerine **İTÜ Portal** eklenir.
+  - Portal içindeki kartlara/bağlantılara uzun basarak özel alt kısayol eklenebilir (yan menüde **İTÜ Portal** altında listelenir ve Ana Ekrana sabitlenebilir).
+  - Portal içindeki **`Sanal POS İşlemleri`** kartı harici tarayıcı yerine uygulama içinde açılır.
 
 ## 🚀 Kurulum (`INSTALL_FAILED_MISSING_SPLIT` hatası olmadan)
 
