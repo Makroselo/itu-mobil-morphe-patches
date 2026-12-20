@@ -1,3 +1,9 @@
+## [1.2.0](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.1.0...v1.2.0) (2026-12-20)
+
+### ✨ New Features
+
+* add dark mode theming for injected UI and WebViews, fix drawer taps and Home page 2 shortcut shift ([a004ed2](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/a004ed2cdc2d5db769438adddb57e724ec22bc60))
+
 ## [1.1.0](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.0.1...v1.1.0) (2026-12-20)
 
 ### ✨ New Features
