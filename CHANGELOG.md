@@ -1,3 +1,9 @@
+## [1.2.1](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.2.0...v1.2.1) (2026-12-20)
+
+### 🐛 Bug Fixes
+
+* prevent Add Shortcut picker from showing on Home and detect app theme from Home Events label ([2e03fd2](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/2e03fd23c5645334305dd9626571da0b4bff2036))
+
 ## [1.2.0](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.1.0...v1.2.0) (2026-12-20)
 
 ### ✨ New Features
