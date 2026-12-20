@@ -305,7 +305,7 @@ public final class AutoTopUpHelper {
     private static void applyWebViewDarkMode(WebView webView, String url) {
         if (webView == null) return;
         try {
-            boolean dark = isDarkMode(webView.getContext());
+            boolean dark = isDarkMode(webView.getContext()) && !isPaymentGatewayUrl(url);
             WebSettings ws = webView.getSettings();
             if (Build.VERSION.SDK_INT >= 33) {
                 ws.setAlgorithmicDarkeningAllowed(dark);
@@ -315,25 +315,6 @@ public final class AutoTopUpHelper {
                             .invoke(ws, dark ? 2 : 0);
                 } catch (Throwable ignored) {
                 }
-            }
-            if (url == null) return;
-            String low = url.toLowerCase(Locale.US);
-            if (!low.contains(".itu.edu.tr") || isPaymentGatewayUrl(url)) return;
-            if (dark) {
-                String cssJs = "(function(){"
-                        + "var id='__itu_dark_css';"
-                        + "if(document.getElementById(id)) return;"
-                        + "var st=document.createElement('style');"
-                        + "st.id=id;"
-                        + "st.textContent='html{filter:invert(0.92) hue-rotate(180deg)!important;background:#121212!important;}"
-                        + "img,video,picture,canvas,iframe,[style*=\"background-image\"]{filter:invert(1) hue-rotate(180deg)!important;}';"
-                        + "(document.head||document.documentElement).appendChild(st);"
-                        + "})();";
-                webView.evaluateJavascript(cssJs, null);
-            } else {
-                webView.evaluateJavascript(
-                        "(function(){var e=document.getElementById('__itu_dark_css');if(e)e.remove();})();",
-                        null);
             }
         } catch (Throwable ignored) {
         }
