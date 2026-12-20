@@ -1,3 +1,9 @@
+## [1.2.4](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.2.3...v1.2.4) (2026-12-20)
+
+### 🐛 Bug Fixes
+
+* remove accidental green background tint on Profile outer container in dark mode ([84babd9](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/84babd96eb00975383ffcf977a5df267d42a024a))
+
 ## [1.2.3](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.2.2...v1.2.3) (2026-12-20)
 
 ### 🐛 Bug Fixes
