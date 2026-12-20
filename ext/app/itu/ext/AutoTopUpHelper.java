@@ -1288,11 +1288,14 @@ public final class AutoTopUpHelper {
         TextView infoRowLabel;
         TextView portalMenuLabel;
         TextView addShortcutCardLabel;
+        int addShortcutCardOrder = -1;
         TextView addScAnchorLabel;
         int addScAnchorOrder = -1;
+        int addScAnchorTop = -1;
         boolean hasAddScMarker;
         boolean hasHomeMarker;
         TextView eventsLabel;
+        int eventsOrder = -1;
         int webViewOrder = -1;
         int drawerOrder = -1;
         boolean hasNativeLogin;
@@ -1316,11 +1319,14 @@ public final class AutoTopUpHelper {
             infoRowLabel = null;
             portalMenuLabel = null;
             addShortcutCardLabel = null;
+            addShortcutCardOrder = -1;
             addScAnchorLabel = null;
             addScAnchorOrder = -1;
+            addScAnchorTop = -1;
             hasAddScMarker = false;
             hasHomeMarker = false;
             eventsLabel = null;
+            eventsOrder = -1;
             webViewOrder = -1;
             drawerOrder = -1;
             hasNativeLogin = false;
@@ -1889,13 +1895,15 @@ public final class AutoTopUpHelper {
                         && profileOrder > res.drawerOrder
                         && profileOrder > res.homeBalanceOrder;
 
+                int homeTopOrder = Math.max(res.homeBalanceOrder, Math.max(res.eventsOrder, res.addShortcutCardOrder));
                 boolean onAddScScreen = !onProfile
-                        && !res.hasHomeMarker
-                        && res.homeBalanceLabel == null
                         && res.drawerOrder < 0
                         && res.addScAnchorLabel != null
                         && res.hasAddScMarker
-                        && res.addScAnchorOrder > res.webViewOrder;
+                        && res.addScAnchorTop >= 0
+                        && res.addScAnchorTop < (int) (res.contentHeight * 0.45f)
+                        && res.addScAnchorOrder > res.webViewOrder
+                        && res.addScAnchorOrder > homeTopOrder;
 
                 boolean onHome = !onProfile
                         && !onAddScScreen
@@ -2031,6 +2039,19 @@ public final class AutoTopUpHelper {
                 }
                 lastDrawerShortcutsKey = "";
                 lastDrawerSubH = 0;
+                View upReset = drawerList;
+                for (int k = 0; k < 4; k++) {
+                    if (!(upReset.getParent() instanceof ViewGroup)) break;
+                    ViewGroup p = (ViewGroup) upReset.getParent();
+                    if (p == content) break;
+                    if (p.getClass().getSimpleName().contains("Scroll")) {
+                        if (upReset.getPaddingBottom() != 0) {
+                            upReset.setPadding(upReset.getPaddingLeft(), upReset.getPaddingTop(), upReset.getPaddingRight(), 0);
+                        }
+                        break;
+                    }
+                    upReset = p;
+                }
                 return;
             }
 
@@ -2169,6 +2190,21 @@ public final class AutoTopUpHelper {
                 }
             }
             extendCardBottom(drawerList, lastDrawerSubH);
+            View up = drawerList;
+            for (int k = 0; k < 4; k++) {
+                if (!(up.getParent() instanceof ViewGroup)) break;
+                ViewGroup p = (ViewGroup) up.getParent();
+                if (p == content) break;
+                if (p.getClass().getSimpleName().contains("Scroll")) {
+                    if (up.getPaddingBottom() != lastDrawerSubH) {
+                        up.setPadding(up.getPaddingLeft(), up.getPaddingTop(), up.getPaddingRight(), lastDrawerSubH);
+                    }
+                    extendCardBottom(up, lastDrawerSubH);
+                    break;
+                }
+                extendCardBottom(up, lastDrawerSubH);
+                up = p;
+            }
         }
 
         private void updateAddShortcutScreen(ScanResult res) {
@@ -2928,6 +2964,7 @@ public final class AutoTopUpHelper {
                                 res.hasHomeMarker = true;
                             } else if (low.equals("events") || low.equals("etkinlikler")) {
                                 res.eventsLabel = (TextView) v;
+                                res.eventsOrder = myOrder;
                                 res.hasHomeMarker = true;
                             } else if (low.contains("you can add shortcut") || low.contains("buradan kısayol ekleyebilirsiniz") || low.contains("please login to display")) {
                                 res.hasHomeMarker = true;
@@ -2940,9 +2977,11 @@ public final class AutoTopUpHelper {
                                 res.portalMenuLabel = (TextView) v;
                             } else if (low.equals("add shortcut") || low.equals("kısayol ekle")) {
                                 res.addShortcutCardLabel = (TextView) v;
+                                res.addShortcutCardOrder = myOrder;
                             } else if (low.equals("profile") || low.equals("profil")) {
                                 res.addScAnchorLabel = (TextView) v;
                                 res.addScAnchorOrder = myOrder;
+                                res.addScAnchorTop = res.tmpLoc[1] - contentLoc[1];
                             } else if (low.equals("pharmacy") || low.equals("eczane") || low.equals("prospective student") || low.equals("aday öğrenci") || low.equals("services") || low.equals("hizmetler")) {
                                 res.hasAddScMarker = true;
                             } else if (low.equals("itü number") || low.equals("itu number") || low.equals("itü numarası") || low.equals("itü numara") || low.equals("itü no")) {
