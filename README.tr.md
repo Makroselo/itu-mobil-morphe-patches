@@ -26,13 +26,17 @@ https://github.com/Makroselo/itu-mobil-morphe-patches
   <img src=".github/assets/add-to-morphe.svg" alt="Add to Morphe" height="48">
 </a>
 
-### Adım adım kurulum
-Play Store, İTÜ Mobil'i **parçalı (split APK)** olarak indirdiği için normal APK çıkarıcılar yalnızca `base.apk` çıkarır ve `INSTALL_FAILED_MISSING_SPLIT` hatası verir.
+> [!WARNING]
+> **İTÜ Mobil'in hazır APK'sı internette bulunmuyor** — yamalamadan önce Play Store'daki uygulamadan kendi tek parça `.apk` dosyanızı oluşturmanız gerekir (aşağıdaki **APK'yı Hazırlama** kısmına bakın). Normal APK çıkarıcılar `INSTALL_FAILED_MISSING_SPLIT` hatası verir.
 
+### APK'yı Hazırlama
+Play Store, İTÜ Mobil'i **parçalı (split APK)** olarak indirdiği için önce tek parça haline getirin:
 1. Telefonunuza [AntiSplit-M](https://github.com/AbdurazaaqMohammed/AntiSplit-M) uygulamasını kurun ve açın.
 2. **Select from installed apps** → **İTÜ Mobil** seçip tek parça `.apk` olarak kaydedin.
-3. Önce Play Store'daki orijinal **İTÜ Mobil** uygulamasını kaldırın (imza farklı olacağı için üzerine kurulamaz).
-4. **Morphe Manager**'ı açın, AntiSplit-M ile oluşturduğunuz tek parça **İTÜ Mobil** `.apk` dosyasını seçin (AntiSplit-M'nin kendi kurulum dosyasını değil!), yamaları uygulayıp kurun.
+
+### Kurulum
+1. Önce Play Store'daki orijinal **İTÜ Mobil** uygulamasını kaldırın (imza farklı olacağı için üzerine kurulamaz).
+2. **Morphe Manager**'ı açın, AntiSplit-M ile oluşturduğunuz **tek parça İTÜ Mobil `.apk`** dosyasını seçin *(AntiSplit-M'nin kendi kurulum dosyasını değil!)*, yamaları uygulayıp kurun.
 
 ### 💡 Ödeme / Kart Doldurma Notu
 - Uygulama içi **WebView**'da kart bilgileri hiçbir şekilde saklanmaz; sistem Otomatik Doldurma (Autofill) servisi (ör. Samsung Pass / Bitwarden) desteklenir.
