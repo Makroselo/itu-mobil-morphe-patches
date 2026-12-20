@@ -18,14 +18,14 @@ Community Morphe patches adding quality-of-life improvements to İTÜ Mobil:
 
 ### How to use these patches
 
-Click the button below, or manually add this repo url to Morphe Manager: https://github.com/Makroselo/itu-mobil-morphe-patches
+Click the button below, or manually add this repo url to [Morphe Manager](https://github.com/MorpheApp/morphe-manager/releases/latest): https://github.com/Makroselo/itu-mobil-morphe-patches
 
 <a href="https://morphe.software/add-source?github=Makroselo/itu-mobil-morphe-patches">
   <img src=".github/assets/add-to-morphe.svg" alt="Add to Morphe" height="48">
 </a>
 
 > [!WARNING]
-> **İTÜ Mobil is not available as a standalone APK online** — you must create your own single `.apk` from the Play Store app before patching (see **Getting the APK** below). Regular APK extractors cause `INSTALL_FAILED_MISSING_SPLIT`.
+> **İTÜ Mobil's APK is not available online yet** — it will be added soon (e.g. via APKMirror). Until then, you must create your own single `.apk` from the Play Store app before patching (see **Getting the APK** below). Regular APK extractors cause `INSTALL_FAILED_MISSING_SPLIT`.
 
 ### Getting the APK
 Play Store installs İTÜ Mobil as **split APKs**. Merge them into one file first:
@@ -34,7 +34,7 @@ Play Store installs İTÜ Mobil as **split APKs**. Merge them into one file firs
 
 ### Installation
 1. Uninstall the original Play Store **İTÜ Mobil** app (signature differs).
-2. Open **Morphe Manager**, select the **merged İTÜ Mobil `.apk`** (not AntiSplit-M's installer!), apply the patches, and install.
+2. Download/open [Morphe Manager](https://github.com/MorpheApp/morphe-manager/releases/latest), select the **merged İTÜ Mobil `.apk`** (not AntiSplit-M's installer!), apply the patches, and install.
 
 ## 🩹 Patches list
 
