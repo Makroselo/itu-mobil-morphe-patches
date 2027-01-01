@@ -40,16 +40,39 @@ import android.widget.Toast;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class CalendarDialogHelper {
     private static final String PREFS_NAME = "itu_cal_presets";
     private static final String ITEM_NAME = "NAME";
     private static final String ITEM_HW = "HW";
     private static final String ITEM_CODE = "CODE";
+    private static final Locale TR_LOCALE = Locale.forLanguageTag("tr");
+
+    // Built-in word pool matched against assignment titles (longest phrases first)
+    private static final String[] COMMON_WORD_POOL = new String[]{
+            "Problem Set", "Take-Home", "Take Home",
+            "Laboratory", "Laboratuvar", "Presentation", "Assignment", "Assigment",
+            "Worksheet", "Exercises", "Exercise", "Homework", "Reading",
+            "Midterm", "Project", "Report", "Sunum", "Rapor", "Proje",
+            "Çalışma", "Uygulama", "Final", "Paper", "Essay",
+            "PSet", "Quiz", "Vize", "Ödev", "Odev", "Task", "Lab", "HW"
+    };
+
+    private static final Set<String> STOP_WORDS = new LinkedHashSet<String>(Arrays.asList(
+            "the", "and", "for", "with", "from", "part", "ve", "ile", "bir", "için", "icin", "of", "in", "on", "to"
+    ));
 
     // Fallback palette when the target calendar has no rows in CalendarContract.Colors
     private static final int[] FALLBACK_PALETTE = new int[]{
@@ -367,6 +390,351 @@ public final class CalendarDialogHelper {
         return gd;
     }
 
+    private static String normalizeTag(String s) {
+        if (s == null) return "";
+        return s.trim().toLowerCase(TR_LOCALE);
+    }
+
+    private static List<String> loadDelimitedList(SharedPreferences sp, String key, String sep) {
+        List<String> out = new ArrayList<String>();
+        String raw = sp.getString(key, "");
+        if (raw == null || raw.isEmpty()) return out;
+        for (String part : raw.split(Pattern.quote(sep))) {
+            String t = part.trim();
+            if (!t.isEmpty() && !out.contains(t)) {
+                out.add(t);
+            }
+        }
+        return out;
+    }
+
+    private static String joinDelimited(List<String> items, String sep) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append(sep);
+            sb.append(items.get(i));
+        }
+        return sb.toString();
+    }
+
+    private static void saveCourseHistory(SharedPreferences sp, String courseKey, String title) {
+        if (title == null) return;
+        String t = title.trim();
+        if (t.isEmpty()) return;
+        List<String> hist = loadDelimitedList(sp, courseKey + "_hist", "\n");
+        hist.remove(t);
+        hist.add(0, t);
+        while (hist.size() > 6) {
+            hist.remove(hist.size() - 1);
+        }
+        sp.edit().putString(courseKey + "_hist", joinDelimited(hist, "\n")).apply();
+    }
+
+    private static List<String> collectTagCandidates(
+            String odevBaslik,
+            List<String> historyTitles,
+            List<String> customTags,
+            List<String> excludedTags) {
+        // Key = lowercase normalized, Value = display label
+        Map<String, String> found = new LinkedHashMap<String, String>();
+        String safeTitle = odevBaslik != null ? odevBaslik.trim() : "";
+
+        // 1. Custom tags that user explicitly added for this course (always show if matching OR excluded)
+        for (String ct : customTags) {
+            String norm = normalizeTag(ct);
+            if (!norm.isEmpty() && !found.containsKey(norm)) {
+                if (containsTag(safeTitle, ct) || containsNormalized(excludedTags, norm)) {
+                    found.put(norm, ct.trim());
+                }
+            }
+        }
+
+        // 2. Common words from built-in pool that appear in the current assignment title
+        for (String word : COMMON_WORD_POOL) {
+            String matched = findMatchedSubstring(safeTitle, word);
+            if (matched != null) {
+                String norm = normalizeTag(word);
+                if (!found.containsKey(norm)) {
+                    found.put(norm, matched);
+                }
+            }
+        }
+
+        // 3. Words shared with previously added assignment titles for this course
+        if (!safeTitle.isEmpty() && historyTitles != null && !historyTitles.isEmpty()) {
+            Set<String> prevTokens = new LinkedHashSet<String>();
+            Pattern wordPat = Pattern.compile("[\\p{L}][\\p{L}-]{1,}");
+            for (String prev : historyTitles) {
+                if (prev == null || prev.trim().equalsIgnoreCase(safeTitle)) continue;
+                Matcher pm = wordPat.matcher(prev);
+                while (pm.find()) {
+                    String tok = pm.group();
+                    String nt = normalizeTag(tok);
+                    if (nt.length() >= 2 && !STOP_WORDS.contains(nt)) {
+                        prevTokens.add(nt);
+                    }
+                }
+            }
+            if (!prevTokens.isEmpty()) {
+                Matcher cm = wordPat.matcher(safeTitle);
+                while (cm.find()) {
+                    String tok = cm.group();
+                    String nt = normalizeTag(tok);
+                    if (prevTokens.contains(nt) && !found.containsKey(nt)) {
+                        found.put(nt, tok);
+                    }
+                }
+            }
+        }
+
+        return new ArrayList<String>(found.values());
+    }
+
+    private static boolean containsNormalized(List<String> list, String norm) {
+        for (String s : list) {
+            if (normalizeTag(s).equals(norm)) return true;
+        }
+        return false;
+    }
+
+    private static boolean containsTag(String text, String tag) {
+        return findMatchedSubstring(text, tag) != null;
+    }
+
+    private static String findMatchedSubstring(String text, String tag) {
+        if (text == null || text.isEmpty() || tag == null || tag.trim().isEmpty()) return null;
+        try {
+            Pattern p = Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(tag.trim()) + "(?![\\p{L}\\p{N}])",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+            Matcher m = p.matcher(text);
+            if (m.find()) return m.group();
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static String stripExcludedWords(String original, List<String> excludedTags) {
+        if (original == null || original.trim().isEmpty() || excludedTags == null || excludedTags.isEmpty()) {
+            return original != null ? original.trim() : "";
+        }
+        List<String> sorted = new ArrayList<String>(excludedTags);
+        Collections.sort(sorted, new Comparator<String>() {
+            @Override
+            public int compare(String a, String b) {
+                return Integer.compare(b.length(), a.length());
+            }
+        });
+        String out = original;
+        for (String tag : sorted) {
+            if (tag == null || tag.trim().isEmpty()) continue;
+            try {
+                Pattern p = Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(tag.trim()) + "(?![\\p{L}\\p{N}])",
+                        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+                out = p.matcher(out).replaceAll(" ");
+            } catch (Throwable ignored) {
+            }
+        }
+        out = out.replaceAll("\\s{2,}", " ");
+        out = out.replaceAll("^\\s*[-,–:_/]+\\s*", "");
+        out = out.replaceAll("\\s*[-,–:_/]+\\s*$", "");
+        out = out.trim();
+        return out.isEmpty() ? original.trim() : out;
+    }
+
+    private static final class TagFlowLayout extends ViewGroup {
+        private final int hGap;
+        private final int vGap;
+
+        TagFlowLayout(Context context, int hGapPx, int vGapPx) {
+            super(context);
+            this.hGap = hGapPx;
+            this.vGap = vGapPx;
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int maxWidth = MeasureSpec.getSize(widthMeasureSpec);
+            int widthMode = MeasureSpec.getMode(widthMeasureSpec);
+            int availW = (widthMode == MeasureSpec.UNSPECIFIED || maxWidth <= 0) ? Integer.MAX_VALUE : maxWidth;
+
+            int x = getPaddingLeft();
+            int y = getPaddingTop();
+            int rowH = 0;
+            int maxUsedW = 0;
+            int childCount = getChildCount();
+
+            for (int i = 0; i < childCount; i++) {
+                View ch = getChildAt(i);
+                if (ch.getVisibility() == View.GONE) continue;
+                measureChild(ch,
+                        MeasureSpec.makeMeasureSpec(availW, MeasureSpec.AT_MOST),
+                        MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                int cw = ch.getMeasuredWidth();
+                int chH = ch.getMeasuredHeight();
+                if (x > getPaddingLeft() && x + cw + getPaddingRight() > availW) {
+                    x = getPaddingLeft();
+                    y += rowH + vGap;
+                    rowH = 0;
+                }
+                x += cw + hGap;
+                if (chH > rowH) rowH = chH;
+                if (x > maxUsedW) maxUsedW = x;
+            }
+            int totalH = y + rowH + getPaddingBottom();
+            int totalW = (widthMode == MeasureSpec.EXACTLY) ? maxWidth : Math.min(maxWidth, maxUsedW + getPaddingRight());
+            setMeasuredDimension(totalW, totalH);
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int availW = r - l;
+            int x = getPaddingLeft();
+            int y = getPaddingTop();
+            int rowH = 0;
+            int childCount = getChildCount();
+
+            for (int i = 0; i < childCount; i++) {
+                View ch = getChildAt(i);
+                if (ch.getVisibility() == View.GONE) continue;
+                int cw = ch.getMeasuredWidth();
+                int chH = ch.getMeasuredHeight();
+                if (x > getPaddingLeft() && x + cw + getPaddingRight() > availW) {
+                    x = getPaddingLeft();
+                    y += rowH + vGap;
+                    rowH = 0;
+                }
+                ch.layout(x, y, x + cw, y + chH);
+                x += cw + hGap;
+                if (chH > rowH) rowH = chH;
+            }
+        }
+    }
+
+    private static Drawable makeChipBg(Context ctx, boolean dark, boolean excluded) {
+        GradientDrawable gd = new GradientDrawable();
+        if (dark) {
+            gd.setColor(Color.parseColor(excluded ? "#20232A" : "#343946"));
+            gd.setStroke(dp(ctx, 1), Color.parseColor(excluded ? "#343842" : "#4B5563"));
+        } else {
+            gd.setColor(Color.parseColor(excluded ? "#F3F4F6" : "#E5E7EB"));
+            gd.setStroke(dp(ctx, 1), Color.parseColor(excluded ? "#E5E7EB" : "#CBD5E1"));
+        }
+        gd.setCornerRadius(dp(ctx, 5));
+        return gd;
+    }
+
+    private static void styleChipText(TextView tv, boolean dark, boolean excluded) {
+        int color = dark
+                ? Color.parseColor(excluded ? "#6B7280" : "#E5E7EB")
+                : Color.parseColor(excluded ? "#9CA3AF" : "#1F2937");
+        tv.setTextColor(color);
+        int flags = tv.getPaintFlags();
+        if (excluded) {
+            tv.setPaintFlags(flags | Paint.STRIKE_THRU_TEXT_FLAG);
+        } else {
+            tv.setPaintFlags(flags & ~Paint.STRIKE_THRU_TEXT_FLAG);
+        }
+        tv.setBackground(makeChipBg(tv.getContext(), dark, excluded));
+    }
+
+    private static void populateTagChips(
+            final Activity activity,
+            final Context dlgCtx,
+            final TagFlowLayout flow,
+            final List<String> candidates,
+            final List<String> customTags,
+            final List<String> excludedTags,
+            final boolean isEn,
+            final boolean dark,
+            final Runnable onChanged) {
+        flow.removeAllViews();
+
+        for (final String label : candidates) {
+            final String norm = normalizeTag(label);
+            final TextView chip = new TextView(dlgCtx);
+            chip.setText(label);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            chip.setTypeface(chip.getTypeface(), Typeface.BOLD);
+            chip.setPadding(dp(activity, 9), dp(activity, 4), dp(activity, 9), dp(activity, 4));
+            chip.setClickable(true);
+            styleChipText(chip, dark, containsNormalized(excludedTags, norm));
+
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    boolean nowExcluded;
+                    if (containsNormalized(excludedTags, norm)) {
+                        for (int i = excludedTags.size() - 1; i >= 0; i--) {
+                            if (normalizeTag(excludedTags.get(i)).equals(norm)) {
+                                excludedTags.remove(i);
+                            }
+                        }
+                        nowExcluded = false;
+                    } else {
+                        excludedTags.add(norm);
+                        nowExcluded = true;
+                    }
+                    styleChipText(chip, dark, nowExcluded);
+                    onChanged.run();
+                }
+            });
+            flow.addView(chip);
+        }
+
+        // Steam-style "+" chip to add a custom word/phrase to exclude for this course
+        TextView plusChip = new TextView(dlgCtx);
+        plusChip.setText("+");
+        plusChip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        plusChip.setTypeface(plusChip.getTypeface(), Typeface.BOLD);
+        plusChip.setPadding(dp(activity, 10), dp(activity, 3), dp(activity, 10), dp(activity, 3));
+        plusChip.setClickable(true);
+        styleChipText(plusChip, dark, false);
+        plusChip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                final EditText etWord = new EditText(dlgCtx);
+                etWord.setSingleLine(true);
+                etWord.setTextColor(Color.parseColor(dark ? "#F3F4F6" : "#111827"));
+                etWord.setHintTextColor(Color.parseColor(dark ? "#9CA3AF" : "#6B7280"));
+                etWord.setHint(isEn ? "e.g. Homework" : "ör. Homework");
+                etWord.setBackground(makeInputBg(activity, dark));
+                etWord.setPadding(dp(activity, 10), dp(activity, 8), dp(activity, 10), dp(activity, 8));
+
+                LinearLayout wrap = new LinearLayout(dlgCtx);
+                wrap.setOrientation(LinearLayout.VERTICAL);
+                int p = dp(activity, 18);
+                wrap.setPadding(p, dp(activity, 10), p, dp(activity, 4));
+                wrap.addView(etWord);
+
+                new AlertDialog.Builder(activity, AutoTopUpHelper.dialogTheme(activity))
+                        .setTitle(isEn ? "Exclude word from title" : "Başlıktan çıkarılacak kelime")
+                        .setView(wrap)
+                        .setNegativeButton(isEn ? "Cancel" : "İptal", null)
+                        .setPositiveButton(isEn ? "Add" : "Ekle", new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                String word = etWord.getText().toString().trim();
+                                if (word.isEmpty()) return;
+                                String norm = normalizeTag(word);
+                                if (!containsNormalized(customTags, norm)) {
+                                    customTags.add(word);
+                                }
+                                if (!containsNormalized(excludedTags, norm)) {
+                                    excludedTags.add(norm);
+                                }
+                                if (!containsNormalized(candidates, norm)) {
+                                    candidates.add(word);
+                                }
+                                populateTagChips(activity, dlgCtx, flow, candidates, customTags, excludedTags, isEn, dark, onChanged);
+                                onChanged.run();
+                            }
+                        })
+                        .show();
+            }
+        });
+        flow.addView(plusChip);
+    }
+
     private static void showCalendarDialog(
             final Activity activity,
             final Object module,
@@ -420,6 +788,10 @@ public final class CalendarDialogHelper {
             int savedColor = sp.getInt(key + "_color", 0);
             String savedColorKey = sp.getString(key + "_color_key", null);
             final int[] selectedIdx = new int[]{findInitialColorIndex(palette, savedColor, savedColorKey)};
+            final List<String> historyTitles = loadDelimitedList(sp, key + "_hist", "\n");
+            final List<String> customTags = loadDelimitedList(sp, key + "_custom_tags", "\t");
+            final List<String> excludedTags = loadDelimitedList(sp, key + "_excluded", "\t");
+            final List<String> tagCandidates = collectTagCandidates(odevBaslik, historyTitles, customTags, excludedTags);
 
             final int textColor = Color.parseColor(dark ? "#F3F4F6" : "#111827");
             final int subColor = Color.parseColor(dark ? "#9CA3AF" : "#555555");
@@ -473,6 +845,23 @@ public final class CalendarDialogHelper {
             etPreview.setPadding(dp(activity, 10), dp(activity, 8), dp(activity, 10), dp(activity, 8));
             root.addView(etPreview);
 
+            // Steam-style clickable filter tag chips directly below the preview box
+            TextView lblTags = new TextView(dlgCtx);
+            lblTags.setText(isEn
+                    ? "Tap words to remove from title:"
+                    : "Başlıktan çıkarmak için dokun:");
+            lblTags.setTextColor(subColor);
+            lblTags.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            LinearLayout.LayoutParams lpTagsLbl = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lpTagsLbl.topMargin = dp(activity, 8);
+            lpTagsLbl.bottomMargin = dp(activity, 4);
+            root.addView(lblTags, lpTagsLbl);
+
+            final TagFlowLayout tagFlow = new TagFlowLayout(dlgCtx, dp(activity, 6), dp(activity, 6));
+            root.addView(tagFlow, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
             // Course name EditText (lives inside NAME row)
             final EditText etCourseName = new EditText(dlgCtx);
             etCourseName.setTextColor(textColor);
@@ -499,19 +888,20 @@ public final class CalendarDialogHelper {
                             if (!dersKodu.isEmpty()) parts.add(dersKodu);
                         }
                     }
+                    String cleanHwTitle = stripExcludedWords(odevBaslik, excludedTags);
                     String result;
                     if (parts.isEmpty()) {
-                        result = odevBaslik;
+                        result = cleanHwTitle;
                     } else if (parts.size() == 1) {
-                        result = odevBaslik.isEmpty() ? parts.get(0) : (parts.get(0) + " - " + odevBaslik);
+                        result = cleanHwTitle.isEmpty() ? parts.get(0) : (parts.get(0) + " - " + cleanHwTitle);
                     } else {
                         StringBuilder sb = new StringBuilder();
                         for (int i = 0; i < parts.size(); i++) {
                             if (i > 0) sb.append(" - ");
                             sb.append(parts.get(i));
                         }
-                        if (!odevBaslik.isEmpty()) {
-                            sb.append(", ").append(odevBaslik);
+                        if (!cleanHwTitle.isEmpty()) {
+                            sb.append(", ").append(cleanHwTitle);
                         }
                         result = sb.toString();
                     }
@@ -519,6 +909,8 @@ public final class CalendarDialogHelper {
                     etPreview.setSelection(result.length());
                 }
             };
+
+            populateTagChips(activity, dlgCtx, tagFlow, tagCandidates, customTags, excludedTags, isEn, dark, updatePreview);
 
             etCourseName.addTextChangedListener(new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -627,6 +1019,8 @@ public final class CalendarDialogHelper {
                                     .putBoolean(key + "_use_hw", useHw[0])
                                     .putBoolean(key + "_use_code", useCode[0])
                                     .putString(key + "_custom_name", etCourseName.getText().toString().trim())
+                                    .putString(key + "_custom_tags", joinDelimited(customTags, "\t"))
+                                    .putString(key + "_excluded", joinDelimited(excludedTags, "\t"))
                                     .putInt(key + "_color", chosen.argb);
                             if (chosen.key != null) {
                                 ed.putString(key + "_color_key", chosen.key);
@@ -634,6 +1028,7 @@ public final class CalendarDialogHelper {
                                 ed.remove(key + "_color_key");
                             }
                             ed.apply();
+                            saveCourseHistory(sp, key, odevBaslik);
 
                             // Execute addEvent on background thread just like RNCalendarEvents.saveEvent
                             new Thread(new Runnable() {

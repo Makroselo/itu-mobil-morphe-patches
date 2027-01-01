@@ -28,7 +28,8 @@ Community Morphe patches integrating İTÜ web services directly into İTÜ Mobi
 - **Ninova Calendar (Due Date Only & Customizer):**
   - When adding a Ninova assignment to the calendar, adds only the **due date and time** instead of spanning the entire start-to-end date range.
   - Opens a theme-aware dialog with drag-to-reorder checkboxes (**Course Name** with editable custom text, **Homework**, **Course Code**), a live editable title preview, and a dynamic event color picker loaded from your calendar.
-  - Saves your layout, custom course name, and color as a **per-course preset**.
+  - **Clickable tag chips** below the title preview let you strike through and strip repeating words (`Homework`, `Assignment`, `Lab`, etc., auto-detected from past assignments or added via `+`).
+  - Saves your layout, custom course name, excluded tags, and color as a **per-course preset**.
 
 ### How to use these patches
 

@@ -28,7 +28,8 @@
 - **Ninova Takvim (Sadece Son Teslim Günü & Özelleştirme):**
   - Ninova'da bir ödevi **"Takvime Ekle"** dediğinde tüm tarih aralığı yerine yalnızca **son teslim günü ve saati** eklenir.
   - Açılan menüden **Ders Adı** (özelleştirilebilir), **Ödev / Homework** ve **Ders Kodu** alanları sürükle-bırak ile sıralanıp açılıp kapatılabilir; canlı düzenlenebilir önizleme ve takvimden dinamik çekilen etkinlik renk seçici bulunur.
-  - Seçilen düzen ve renk **her ders için ayrı preset** olarak kaydedilir.
+  - Önizleme kutusunun altındaki **tıklanabilir etiket çipleri** ile ödev başlığında tekrar eden kelimeleri (`Homework`, `Assignment`, `Lab`, `Ödev` vb., önceki ödevlerden otomatik algılananlar veya `+` ile ekledikleriniz) tek dokunuşla başlıktan çıkarabilirsiniz.
+  - Seçilen düzen, gizlenen etiketler ve renk **her ders için ayrı preset** olarak kaydedilir.
 
 ## 🚀 Kurulum (`INSTALL_FAILED_MISSING_SPLIT` hatası olmadan)
 
