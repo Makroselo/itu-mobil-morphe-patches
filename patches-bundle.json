@@ -1,7 +1,7 @@
 {
-  "created_at": "2027-01-01T15:53:56",
-  "description": "## [1.6.0](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.5.0...v1.6.0) (2027-01-01)\n\n### ✨ New Features\n\n* add Kepler finals/attendance auto-semester and batch Final Exams calendar dialog ([2784b1b](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/2784b1b664b0fc19fc5752067010d9bef4843736))",
-  "download_url": "https://github.com/Makroselo/itu-mobil-morphe-patches/releases/download/v1.6.0/patches-1.6.0.mpp",
+  "created_at": "2027-01-01T15:59:39",
+  "description": "## [1.6.1](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.6.0...v1.6.1) (2027-01-01)\n\n### 🐛 Bug Fixes\n\n* rename patch bundle source to Makroselo Patches ([8093cc7](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/8093cc77b797d88472e9040752fc9e3eed8be95d))",
+  "download_url": "https://github.com/Makroselo/itu-mobil-morphe-patches/releases/download/v1.6.1/patches-1.6.1.mpp",
   "signature_download_url": "",
-  "version": "1.6.0"
+  "version": "1.6.1"
 }
