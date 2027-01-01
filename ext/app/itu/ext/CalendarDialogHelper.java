@@ -60,6 +60,14 @@ public final class CalendarDialogHelper {
     private static final String ITEM_HW = "HW";
     private static final String ITEM_CODE = "CODE";
     private static final Locale TR_LOCALE = Locale.forLanguageTag("tr");
+    private static final Pattern PAT_WORD = Pattern.compile("[\\p{L}][\\p{L}-]{1,}");
+    private static final Pattern PAT_MULTI_SPACE = Pattern.compile("\\s{2,}");
+    private static final Pattern PAT_LEAD_PUNCT = Pattern.compile("^\\s*[-,–:_/]+\\s*");
+    private static final Pattern PAT_TRAIL_PUNCT = Pattern.compile("\\s*[-,–:_/]+\\s*$");
+    private static final Pattern PAT_TIME = Pattern.compile("(\\d{1,2}):(\\d{2})(?:\\s*(AM|PM|ÖÖ|ÖS))?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PAT_DMY = Pattern.compile("(\\d{1,2})\\s+([\\p{L}]+)\\s+(\\d{4})");
+    private static final Pattern PAT_MDY = Pattern.compile("([\\p{L}]+)\\s+(\\d{1,2}),?\\s+(\\d{4})");
+    private static final Pattern PAT_NUM_DATE = Pattern.compile("(\\d{1,2})[./](\\d{1,2})[./](\\d{4})");
 
     // Built-in word pool matched against assignment titles (longest phrases first)
     private static final String[] COMMON_WORD_POOL = new String[]{
@@ -175,18 +183,56 @@ public final class CalendarDialogHelper {
         List<ColorOption> out = new ArrayList<ColorOption>();
         out.add(new ColorOption(0, null)); // Always first: calendar default
 
-        List<ColorOption> dynamic = queryCalendarProviderColors(ctx, calendarIdStr);
-        if (!dynamic.isEmpty()) {
+        String[] accInfo = new String[2];
+        List<ColorOption> dynamic = queryCalendarProviderColors(ctx, calendarIdStr, accInfo);
+        if (dynamic.size() >= 8) {
             out.addAll(dynamic);
-        } else {
+            return out;
+        }
+
+        // Samsung / local calendars often register only 5 legacy rows in CalendarContract.Colors
+        // even though they accept arbitrary EVENT_COLOR values (12+ presets in Samsung Calendar).
+        String accType = accInfo[1] != null ? accInfo[1].toLowerCase(Locale.US) : "";
+        boolean isLocalOrSamsung = dynamic.isEmpty()
+                || accType.contains("local")
+                || accType.contains("samsung")
+                || accType.contains("sec")
+                || accType.contains("osp")
+                || accType.contains("phone")
+                || accType.contains("device");
+
+        if (isLocalOrSamsung) {
             for (int c : FALLBACK_PALETTE) {
                 out.add(new ColorOption(c, null));
+            }
+        } else {
+            out.addAll(dynamic);
+            for (int c : FALLBACK_PALETTE) {
+                if (out.size() >= 12) break;
+                if (!hasSimilarColor(out, c)) {
+                    out.add(new ColorOption(c, null));
+                }
             }
         }
         return out;
     }
 
-    private static List<ColorOption> queryCalendarProviderColors(Context ctx, String calendarIdStr) {
+    private static boolean hasSimilarColor(List<ColorOption> list, int argb) {
+        int r = Color.red(argb);
+        int g = Color.green(argb);
+        int b = Color.blue(argb);
+        for (int i = 1; i < list.size(); i++) {
+            int col = list.get(i).argb;
+            int dr = Color.red(col) - r;
+            int dg = Color.green(col) - g;
+            int db = Color.blue(col) - b;
+            if (dr * dr + dg * dg + db * db < 3500) return true;
+        }
+        return false;
+    }
+
+    private static List<ColorOption> queryCalendarProviderColors(
+            Context ctx, String calendarIdStr, String[] outAccInfo) {
         List<ColorOption> out = new ArrayList<ColorOption>();
         if (ctx == null || calendarIdStr == null) return out;
         long calId;
@@ -214,6 +260,10 @@ public final class CalendarDialogHelper {
         } catch (Throwable ignored) {
         } finally {
             if (calCur != null) calCur.close();
+        }
+        if (outAccInfo != null && outAccInfo.length >= 2) {
+            outAccInfo[0] = accName;
+            outAccInfo[1] = accType;
         }
         if (accName == null || accType == null) return out;
 
@@ -464,10 +514,9 @@ public final class CalendarDialogHelper {
         // 3. Words shared with previously added assignment titles for this course
         if (!safeTitle.isEmpty() && historyTitles != null && !historyTitles.isEmpty()) {
             Set<String> prevTokens = new LinkedHashSet<String>();
-            Pattern wordPat = Pattern.compile("[\\p{L}][\\p{L}-]{1,}");
             for (String prev : historyTitles) {
                 if (prev == null || prev.trim().equalsIgnoreCase(safeTitle)) continue;
-                Matcher pm = wordPat.matcher(prev);
+                Matcher pm = PAT_WORD.matcher(prev);
                 while (pm.find()) {
                     String tok = pm.group();
                     String nt = normalizeTag(tok);
@@ -477,7 +526,7 @@ public final class CalendarDialogHelper {
                 }
             }
             if (!prevTokens.isEmpty()) {
-                Matcher cm = wordPat.matcher(safeTitle);
+                Matcher cm = PAT_WORD.matcher(safeTitle);
                 while (cm.find()) {
                     String tok = cm.group();
                     String nt = normalizeTag(tok);
@@ -535,9 +584,9 @@ public final class CalendarDialogHelper {
             } catch (Throwable ignored) {
             }
         }
-        out = out.replaceAll("\\s{2,}", " ");
-        out = out.replaceAll("^\\s*[-,–:_/]+\\s*", "");
-        out = out.replaceAll("\\s*[-,–:_/]+\\s*$", "");
+        out = PAT_MULTI_SPACE.matcher(out).replaceAll(" ");
+        out = PAT_LEAD_PUNCT.matcher(out).replaceFirst("");
+        out = PAT_TRAIL_PUNCT.matcher(out).replaceFirst("");
         out = out.trim();
         return out.isEmpty() ? original.trim() : out;
     }
@@ -1662,7 +1711,7 @@ public final class CalendarDialogHelper {
 
     private static int[] parseTimePart(String s) {
         if (s == null) return null;
-        Matcher m = Pattern.compile("(\\d{1,2}):(\\d{2})(?:\\s*(AM|PM|ÖÖ|ÖS))?", Pattern.CASE_INSENSITIVE).matcher(s);
+        Matcher m = PAT_TIME.matcher(s);
         if (!m.find()) return null;
         int h = Integer.parseInt(m.group(1));
         int min = Integer.parseInt(m.group(2));
@@ -1681,21 +1730,21 @@ public final class CalendarDialogHelper {
         int year = -1, month = -1, day = -1;
 
         // TR / DMY format: "15 Ocak 2027 09:00"
-        Matcher mDmy = Pattern.compile("(\\d{1,2})\\s+([\\p{L}]+)\\s+(\\d{4})").matcher(s);
+        Matcher mDmy = PAT_DMY.matcher(s);
         if (mDmy.find()) {
             day = Integer.parseInt(mDmy.group(1));
             month = parseMonthName(mDmy.group(2));
             year = Integer.parseInt(mDmy.group(3));
         } else {
             // EN / MDY format: "January 15, 2027 9:00 AM"
-            Matcher mMdy = Pattern.compile("([\\p{L}]+)\\s+(\\d{1,2}),?\\s+(\\d{4})").matcher(s);
+            Matcher mMdy = PAT_MDY.matcher(s);
             if (mMdy.find()) {
                 month = parseMonthName(mMdy.group(1));
                 day = Integer.parseInt(mMdy.group(2));
                 year = Integer.parseInt(mMdy.group(3));
             } else {
                 // Numeric format: "15.01.2027" or "15/01/2027"
-                Matcher mNum = Pattern.compile("(\\d{1,2})[./](\\d{1,2})[./](\\d{4})").matcher(s);
+                Matcher mNum = PAT_NUM_DATE.matcher(s);
                 if (mNum.find()) {
                     day = Integer.parseInt(mNum.group(1));
                     month = Integer.parseInt(mNum.group(2)) - 1;

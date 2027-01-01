@@ -48,8 +48,11 @@ import android.widget.Toast;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 import javax.crypto.Cipher;
@@ -86,6 +89,22 @@ public final class AutoTopUpHelper {
     private static final long PENDING_TTL_MS = 60000L;
     private static final long AUTO_LOGIN_COOLDOWN_MS = 8000L;
     private static final Locale TR_LOCALE = Locale.forLanguageTag("tr");
+    private static final Set<String> ADD_SC_LABELS = new HashSet<String>(Arrays.asList(
+            "itü webpage", "itu webpage", "itü web sayfası",
+            "itü portal", "itu portal",
+            "cafeteria", "yemekhane",
+            "shuttle", "ring",
+            "kepler öbs", "ninova",
+            "radyo", "emergency", "acil durum",
+            "weather forecast", "hava durumu",
+            "maps", "haritalar",
+            "library", "kütüphane",
+            "webmail", "notifications", "bildirimler",
+            "pharmacy", "eczane",
+            "prospective student", "aday öğrenci",
+            "services", "hizmetler",
+            "profile", "profil"
+    ));
 
     private static volatile String pendingAmount = null;
     private static volatile long pendingTimeMs = 0L;
@@ -1459,10 +1478,20 @@ public final class AutoTopUpHelper {
         private int idleTicks = 0;
         private int lastScreenMode = -1;
         private double lastBalance = -1.0;
+        private double lastEqBal = Double.NaN;
+        private Boolean lastEqDark = null;
         private long suppressUntilMs = 0L;
         private long logoutPromptSeenMs = 0L;
         private boolean wasLoggedIn = false;
         private final WeakHashMap<View, Integer> origHeights = new WeakHashMap<View, Integer>();
+
+        private final Runnable updateRunnable = new Runnable() {
+            @Override
+            public void run() {
+                updatePending = false;
+                updateNow();
+            }
+        };
 
         private final Runnable ticker = new Runnable() {
             @Override
@@ -1475,7 +1504,7 @@ public final class AutoTopUpHelper {
                     updateNow();
                     idleTicks++;
                 }
-                long delay = idleTicks > 6 ? 600L : 250L;
+                long delay = idleTicks > 15 ? 1500L : (idleTicks > 6 ? 600L : 250L);
                 content.postDelayed(this, delay);
             }
         };
@@ -1500,13 +1529,7 @@ public final class AutoTopUpHelper {
         void scheduleUpdate() {
             if (updatePending) return;
             updatePending = true;
-            content.post(new Runnable() {
-                @Override
-                public void run() {
-                    updatePending = false;
-                    updateNow();
-                }
-            });
+            content.post(updateRunnable);
         }
 
         private void triggerTapOn(final TextView target, double amount) {
@@ -1818,6 +1841,8 @@ public final class AutoTopUpHelper {
                     appliedLang = "";
                     appliedDark = null;
                     appliedMealPrice = -1;
+                    lastEqBal = Double.NaN;
+                    lastEqDark = null;
                     lastCardWidth = -1;
                     lastCardH = -1;
                     ensureCardIn(targetParent);
@@ -1906,7 +1931,8 @@ public final class AutoTopUpHelper {
 
         private void updateEqButtons(double curBal) {
             int mp = getMealPriceInt(activity);
-            if (mp != appliedMealPrice) {
+            boolean mpChanged = mp != appliedMealPrice;
+            if (mpChanged) {
                 appliedMealPrice = mp;
                 if (addButtons != null) {
                     for (int i = 0; i < MULTIPLIERS.length; i++) {
@@ -1921,6 +1947,11 @@ public final class AutoTopUpHelper {
             }
             if (eqButtons == null) return;
             boolean dark = isDarkMode(activity);
+            if (!mpChanged && lastEqDark != null && lastEqDark == dark && Double.compare(lastEqBal, curBal) == 0) {
+                return;
+            }
+            lastEqBal = curBal;
+            lastEqDark = dark;
             int green = Color.parseColor(dark ? "#15803D" : "#28A745");
             int grey = Color.parseColor(dark ? "#374151" : "#ADB5BD");
             int disabledText = dark ? Color.parseColor("#9CA3AF") : Color.WHITE;
@@ -3321,7 +3352,7 @@ public final class AutoTopUpHelper {
 
             if (v instanceof TextView) {
                 CharSequence cs = ((TextView) v).getText();
-                if (cs != null) {
+                if (cs != null && cs.length() > 0 && cs.length() <= 160) {
                     String t = cs.toString().trim();
                     if (!t.isEmpty()) {
                         v.getLocationInWindow(res.tmpLoc);
@@ -3361,20 +3392,7 @@ public final class AutoTopUpHelper {
                             } else if (low.equals("add shortcut") || low.equals("kısayol ekle")) {
                                 res.addShortcutCardLabel = (TextView) v;
                                 res.addShortcutCardOrder = myOrder;
-                            } else if (low.equals("itü webpage") || low.equals("itu webpage") || low.equals("itü web sayfası")
-                                    || low.equals("itü portal") || low.equals("itu portal")
-                                    || low.equals("cafeteria") || low.equals("yemekhane")
-                                    || low.equals("shuttle") || low.equals("ring")
-                                    || low.equals("kepler öbs") || low.equals("ninova")
-                                    || low.equals("radyo") || low.equals("emergency") || low.equals("acil durum")
-                                    || low.equals("weather forecast") || low.equals("hava durumu")
-                                    || low.equals("maps") || low.equals("haritalar")
-                                    || low.equals("library") || low.equals("kütüphane")
-                                    || low.equals("webmail") || low.equals("notifications") || low.equals("bildirimler")
-                                    || low.equals("pharmacy") || low.equals("eczane")
-                                    || low.equals("prospective student") || low.equals("aday öğrenci")
-                                    || low.equals("services") || low.equals("hizmetler")
-                                    || low.equals("profile") || low.equals("profil")) {
+                            } else if (ADD_SC_LABELS.contains(low)) {
                                 int relY = res.tmpLoc[1] - contentLoc[1];
                                 if (relY >= 0 && relY < (int) (res.contentHeight * 0.85f)) {
                                     res.addScItemCount++;
