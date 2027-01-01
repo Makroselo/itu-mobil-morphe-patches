@@ -1,3 +1,9 @@
+## [1.6.2](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.6.1...v1.6.2) (2027-01-01)
+
+### 🐛 Bug Fixes
+
+* expand Samsung/local calendar color palette and optimize view scan ([e3aba57](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/e3aba577af8d45da4287d60a7f2f25a5b38f4254))
+
 ## [1.6.1](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.6.0...v1.6.1) (2027-01-01)
 
 ### 🐛 Bug Fixes
