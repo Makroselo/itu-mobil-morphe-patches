@@ -1,3 +1,9 @@
+## [1.6.0](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.5.0...v1.6.0) (2027-01-01)
+
+### ✨ New Features
+
+* add Kepler finals/attendance auto-semester and batch Final Exams calendar dialog ([2784b1b](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/2784b1b664b0fc19fc5752067010d9bef4843736))
+
 ## [1.5.0](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.4.0...v1.5.0) (2027-01-01)
 
 ### ✨ New Features
