@@ -1,3 +1,9 @@
+## [1.5.0](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.4.0...v1.5.0) (2027-01-01)
+
+### ✨ New Features
+
+* add clickable exclude tag chips and course history detection to Ninova calendar dialog ([4d2d070](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/4d2d070ce46a869b3a329e45541d21f091da9eb3))
+
 ## [1.4.0](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.3.0...v1.4.0) (2027-01-01)
 
 ### ✨ New Features
