@@ -1,3 +1,9 @@
+## [1.4.0](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.3.0...v1.4.0) (2027-01-01)
+
+### ✨ New Features
+
+* add Ninova calendar customizer dialog with reorderable fields, per-course presets, and dynamic color picker ([2eeac28](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/2eeac28f4d71de6a54bb8a2c64abac64849f8388))
+
 ## [1.3.0](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.2.5...v1.3.0) (2027-01-01)
 
 ### ✨ New Features
