@@ -1,3 +1,9 @@
+## [1.3.0](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.2.5...v1.3.0) (2027-01-01)
+
+### ✨ New Features
+
+* add Ninova due-date-only calendar patch and fix light dialog input contrast ([7e67fd8](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/7e67fd8efdfe54ff59b19a99cfcd24cf54448114))
+
 ## [1.2.5](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.2.4...v1.2.5) (2026-12-20)
 
 ### 🐛 Bug Fixes

@@ -56,11 +56,11 @@ Play Store, İTÜ Mobil'i **parçalı (split APK)** olarak indirdiği için önc
 ## 🩹 Yama Listesi
 
 <!-- PATCHES_START -->
-> **[v1.2.5](https://github.com/Makroselo/itu-mobil-morphe-patches/releases/tag/v1.2.5)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**4 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+> **[v1.3.0](https://github.com/Makroselo/itu-mobil-morphe-patches/releases/tag/v1.3.0)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**5 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|
-| 1 | [**İTÜ Mobil**](PATCHES.md#itü-mobil-comv2itumobil) | 4 | `4.2.1` | [`com.v2.itumobil`](https://play.google.com/store/apps/details?id=com.v2.itumobil) |
+| 1 | [**İTÜ Mobil**](PATCHES.md#itü-mobil-comv2itumobil) | 5 | `4.2.1` | [`com.v2.itumobil`](https://play.google.com/store/apps/details?id=com.v2.itumobil) |
 <!-- PATCHES_END -->
 
 ## 🛠️ Yerelde Derleme
