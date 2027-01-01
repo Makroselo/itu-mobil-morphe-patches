@@ -1,3 +1,9 @@
+## [1.6.1](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.6.0...v1.6.1) (2027-01-01)
+
+### 🐛 Bug Fixes
+
+* rename patch bundle source to Makroselo Patches ([8093cc7](https://github.com/Makroselo/itu-mobil-morphe-patches/commit/8093cc77b797d88472e9040752fc9e3eed8be95d))
+
 ## [1.6.0](https://github.com/Makroselo/itu-mobil-morphe-patches/compare/v1.5.0...v1.6.0) (2027-01-01)
 
 ### ✨ New Features
