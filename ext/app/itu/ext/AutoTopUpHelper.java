@@ -25,6 +25,7 @@ import android.security.keystore.KeyProperties;
 import android.text.InputType;
 import android.util.Base64;
 import android.util.TypedValue;
+import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.MotionEvent;
@@ -493,35 +494,43 @@ public final class AutoTopUpHelper {
                 : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
     }
 
+    private static Context dialogContext(Context ctx) {
+        return new ContextThemeWrapper(ctx, dialogTheme(ctx));
+    }
+
     public static void promptAddShortcut(final Context uiCtx, final String suggestedTitle, final String url) {
         if (uiCtx == null || url == null || !url.startsWith("http")) return;
         try {
             final boolean isEn = "en".equals(getLang());
             boolean dlgDark = isDarkMode(uiCtx);
+            Context dlgCtx = dialogContext(uiCtx);
             int lblColor = Color.parseColor(dlgDark ? "#D1D5DB" : "#444444");
+            int inputColor = Color.parseColor(dlgDark ? "#F9FAFB" : "#111827");
             int subColor = Color.parseColor(dlgDark ? "#9CA3AF" : "#6B7280");
-            LinearLayout layout = new LinearLayout(uiCtx);
+            LinearLayout layout = new LinearLayout(dlgCtx);
             layout.setOrientation(LinearLayout.VERTICAL);
             int pad = dp(uiCtx, 20);
             layout.setPadding(pad, dp(uiCtx, 12), pad, dp(uiCtx, 4));
 
-            TextView lbl = new TextView(uiCtx);
+            TextView lbl = new TextView(dlgCtx);
             lbl.setText(isEn ? "Shortcut name (under İTÜ Portal)" : "Kısayol adı (İTÜ Portal altında)");
             lbl.setTextColor(lblColor);
             lbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             layout.addView(lbl);
 
-            final EditText etName = new EditText(uiCtx);
+            final EditText etName = new EditText(dlgCtx);
             String defName = (suggestedTitle != null && !suggestedTitle.trim().isEmpty())
                     ? suggestedTitle.trim()
                     : (isEn ? "Portal Shortcut" : "Portal Kısayolu");
             if (defName.length() > 36) defName = defName.substring(0, 36).trim();
             final String fallbackName = defName;
+            etName.setTextColor(inputColor);
+            etName.setHintTextColor(subColor);
             etName.setText(fallbackName);
             etName.setSelection(fallbackName.length());
             layout.addView(etName);
 
-            TextView tvUrl = new TextView(uiCtx);
+            TextView tvUrl = new TextView(dlgCtx);
             tvUrl.setText(url);
             tvUrl.setTextColor(subColor);
             tvUrl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
@@ -810,25 +819,30 @@ public final class AutoTopUpHelper {
         try {
             final boolean isEn = "en".equals(getLang());
             boolean dlgDark = isDarkMode(uiCtx);
+            Context dlgCtx = dialogContext(uiCtx);
             int lblColor = Color.parseColor(dlgDark ? "#D1D5DB" : "#444444");
+            int inputColor = Color.parseColor(dlgDark ? "#F9FAFB" : "#111827");
+            int hintColor = Color.parseColor(dlgDark ? "#9CA3AF" : "#6B7280");
             int textColor = Color.parseColor(dlgDark ? "#F3F4F6" : "#333333");
-            LinearLayout layout = new LinearLayout(uiCtx);
+            LinearLayout layout = new LinearLayout(dlgCtx);
             layout.setOrientation(LinearLayout.VERTICAL);
             int pad = dp(uiCtx, 20);
             layout.setPadding(pad, dp(uiCtx, 12), pad, dp(uiCtx, 4));
 
-            TextView lblTh = new TextView(uiCtx);
+            TextView lblTh = new TextView(dlgCtx);
             lblTh.setText(isEn ? "Threshold (₺)" : "Alt Sınır (₺)");
             lblTh.setTextColor(lblColor);
             lblTh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             layout.addView(lblTh);
 
-            final EditText etTh = new EditText(uiCtx);
+            final EditText etTh = new EditText(dlgCtx);
             etTh.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+            etTh.setTextColor(inputColor);
+            etTh.setHintTextColor(hintColor);
             etTh.setText(getThreshold(uiCtx));
             layout.addView(etTh);
 
-            TextView lblTg = new TextView(uiCtx);
+            TextView lblTg = new TextView(dlgCtx);
             lblTg.setText(isEn ? "Target (₺)" : "Tamamlanacak (₺)");
             lblTg.setTextColor(lblColor);
             lblTg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
@@ -837,12 +851,14 @@ public final class AutoTopUpHelper {
             l2.topMargin = dp(uiCtx, 10);
             layout.addView(lblTg, l2);
 
-            final EditText etTg = new EditText(uiCtx);
+            final EditText etTg = new EditText(dlgCtx);
             etTg.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+            etTg.setTextColor(inputColor);
+            etTg.setHintTextColor(hintColor);
             etTg.setText(getTarget(uiCtx));
             layout.addView(etTg);
 
-            TextView lblMp = new TextView(uiCtx);
+            TextView lblMp = new TextView(dlgCtx);
             lblMp.setText(isEn ? "Unit Meal Price (₺)" : "Birim Yemek Fiyatı (₺)");
             lblMp.setTextColor(lblColor);
             lblMp.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
@@ -851,17 +867,19 @@ public final class AutoTopUpHelper {
             l3.topMargin = dp(uiCtx, 10);
             layout.addView(lblMp, l3);
 
-            LinearLayout mpRow = new LinearLayout(uiCtx);
+            LinearLayout mpRow = new LinearLayout(dlgCtx);
             mpRow.setOrientation(LinearLayout.HORIZONTAL);
             mpRow.setGravity(Gravity.CENTER_VERTICAL);
 
-            final EditText etMp = new EditText(uiCtx);
+            final EditText etMp = new EditText(dlgCtx);
             etMp.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+            etMp.setTextColor(inputColor);
+            etMp.setHintTextColor(hintColor);
             etMp.setText(getMealPrice(uiCtx));
             mpRow.addView(etMp, new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-            Button btnAuto = new Button(uiCtx);
+            Button btnAuto = new Button(dlgCtx);
             btnAuto.setText(isEn ? "Auto" : "Oto");
             btnAuto.setAllCaps(false);
             btnAuto.setTextColor(Color.WHITE);
@@ -894,7 +912,7 @@ public final class AutoTopUpHelper {
             mpRow.addView(btnAuto, alp);
             layout.addView(mpRow);
 
-            final CheckBox cbNotify = new CheckBox(uiCtx);
+            final CheckBox cbNotify = new CheckBox(dlgCtx);
             cbNotify.setText(isEn
                     ? "Notify when balance drops below threshold"
                     : "Bakiye alt sınırın altına düşünce bildirim gönder");
