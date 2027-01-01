@@ -25,8 +25,10 @@
   - Yan menüde ve `Kısayol Ekle` ekranında `İTÜ 250. Yıl` yerine **İTÜ Portal** eklenir.
   - Portal içindeki kartlara/bağlantılara uzun basarak özel alt kısayol eklenebilir (yan menüde **İTÜ Portal** altında listelenir ve Ana Ekrana sabitlenebilir).
   - Portal içindeki **`Sanal POS İşlemleri`** kartı harici tarayıcı yerine uygulama içinde açılır.
-- **Ninova Takvim (Sadece Son Teslim Günü):**
+- **Ninova Takvim (Sadece Son Teslim Günü & Özelleştirme):**
   - Ninova'da bir ödevi **"Takvime Ekle"** dediğinde tüm tarih aralığı yerine yalnızca **son teslim günü ve saati** eklenir.
+  - Açılan menüden **Ders Adı** (özelleştirilebilir), **Ödev / Homework** ve **Ders Kodu** alanları sürükle-bırak ile sıralanıp açılıp kapatılabilir; canlı düzenlenebilir önizleme ve takvimden dinamik çekilen etkinlik renk seçici bulunur.
+  - Seçilen düzen ve renk **her ders için ayrı preset** olarak kaydedilir.
 
 ## 🚀 Kurulum (`INSTALL_FAILED_MISSING_SPLIT` hatası olmadan)
 

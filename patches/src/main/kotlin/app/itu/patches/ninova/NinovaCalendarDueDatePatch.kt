@@ -2,17 +2,28 @@ package app.itu.patches.ninova
 
 import app.itu.patches.shared.Constants.COMPATIBILITY_ITU_MOBIL
 import app.itu.patches.shared.HbcBundleHelper
+import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.rawResourcePatch
 
-@Suppress("unused")
-val ninovaCalendarDueDatePatch = rawResourcePatch(
-    name = "Ninova Calendar Due Date Only",
-    description = "When adding a Ninova assignment to the calendar, adds only the due date instead of the full start-to-end date range.",
-    default = true
-) {
-    compatibleWith(COMPATIBILITY_ITU_MOBIL)
+private const val RN_CALENDAR_EVENTS = "Lcom/calendarevents/RNCalendarEvents;"
+private const val CAL_HELPER = "Lapp/itu/ext/CalendarDialogHelper;"
 
+internal object RNCalendarSaveEventFingerprint : Fingerprint(
+    definingClass = RN_CALENDAR_EVENTS,
+    name = "saveEvent",
+    parameters = listOf(
+        "Ljava/lang/String;",
+        "Lcom/facebook/react/bridge/ReadableMap;",
+        "Lcom/facebook/react/bridge/ReadableMap;",
+        "Lcom/facebook/react/bridge/Promise;"
+    ),
+    returnType = "V"
+)
+
+private val ninovaCalendarDueDateHbcPatch = rawResourcePatch {
     execute {
         val bundleFile = get("assets/index.android.bundle")
         if (!bundleFile.exists()) {
@@ -42,5 +53,30 @@ val ninovaCalendarDueDatePatch = rawResourcePatch(
             bytes[funcOff + 0x338 + 4] = 0x10
             bytes[funcOff + 0x338 + 5] = 0x7D
         }
+    }
+}
+
+@Suppress("unused")
+val ninovaCalendarDueDatePatch = bytecodePatch(
+    name = "Ninova Calendar Due Date Only",
+    description = "Adds only the due date when saving a Ninova assignment to the calendar, with a customizable reorderable title, per-course presets, and dynamic calendar color picker.",
+    default = true
+) {
+    compatibleWith(COMPATIBILITY_ITU_MOBIL)
+    dependsOn(ninovaCalendarDueDateHbcPatch)
+    extendWith("extensions/itu-auto-ext.dex")
+
+    execute {
+        RNCalendarSaveEventFingerprint.method.addInstructionsWithLabels(
+            0,
+            """
+                invoke-static/range {p0 .. p4}, $CAL_HELPER->interceptSaveEvent(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+                move-result v0
+                if-eqz v0, :itu_cal_orig
+                return-void
+                :itu_cal_orig
+                nop
+            """.trimIndent()
+        )
     }
 }

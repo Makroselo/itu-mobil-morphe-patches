@@ -488,7 +488,7 @@ public final class AutoTopUpHelper {
         return u;
     }
 
-    private static int dialogTheme(Context ctx) {
+    static int dialogTheme(Context ctx) {
         return isDarkMode(ctx)
                 ? android.R.style.Theme_DeviceDefault_Dialog_Alert
                 : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;

@@ -25,8 +25,10 @@ Community Morphe patches integrating İTÜ web services directly into İTÜ Mobi
   - Replaces `İTÜ 250th Anniversary` with **İTÜ Portal** in the Drawer and Home `Add Shortcut` screen.
   - Long-press any card/link inside Portal to add custom sub-shortcuts (listed under **İTÜ Portal** or pinned to Home).
   - Opens **Sanal POS İşlemleri** directly inside the app instead of an external browser.
-- **Ninova Calendar (Due Date Only):**
+- **Ninova Calendar (Due Date Only & Customizer):**
   - When adding a Ninova assignment to the calendar, adds only the **due date and time** instead of spanning the entire start-to-end date range.
+  - Opens a theme-aware dialog with drag-to-reorder checkboxes (**Course Name** with editable custom text, **Homework**, **Course Code**), a live editable title preview, and a dynamic event color picker loaded from your calendar.
+  - Saves your layout, custom course name, and color as a **per-course preset**.
 
 ### How to use these patches
 
