@@ -41,6 +41,7 @@ import android.widget.Toast;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -1617,6 +1618,801 @@ public final class CalendarDialogHelper {
                         }).start();
                     }
                 })
+                .show();
+    }
+
+    public static final class FinalExamItem {
+        public final String crn;
+        public final String courseName;
+        public final String courseCode;
+        public final String dateRaw;
+        public final String location;
+        public final long startMs;
+        public final long endMs;
+
+        public FinalExamItem(String crn, String courseName, String courseCode,
+                             String dateRaw, String location, long startMs, long endMs) {
+            this.crn = crn != null ? crn.trim() : "";
+            this.courseName = courseName != null ? courseName.trim() : "";
+            this.courseCode = courseCode != null ? courseCode.trim() : "";
+            this.dateRaw = dateRaw != null ? dateRaw.trim() : "";
+            this.location = location != null ? location.trim() : "";
+            this.startMs = startMs;
+            this.endMs = endMs;
+        }
+    }
+
+    private static int parseMonthName(String m) {
+        if (m == null) return -1;
+        String s = m.trim().toLowerCase(TR_LOCALE);
+        if (s.startsWith("oca") || s.startsWith("jan")) return Calendar.JANUARY;
+        if (s.startsWith("şub") || s.startsWith("sub") || s.startsWith("feb")) return Calendar.FEBRUARY;
+        if (s.startsWith("mar")) return Calendar.MARCH;
+        if (s.startsWith("nis") || s.startsWith("apr")) return Calendar.APRIL;
+        if (s.startsWith("may")) return Calendar.MAY;
+        if (s.startsWith("haz") || s.startsWith("jun")) return Calendar.JUNE;
+        if (s.startsWith("tem") || s.startsWith("jul")) return Calendar.JULY;
+        if (s.startsWith("ağu") || s.startsWith("agu") || s.startsWith("aug")) return Calendar.AUGUST;
+        if (s.startsWith("eyl") || s.startsWith("sep")) return Calendar.SEPTEMBER;
+        if (s.startsWith("eki") || s.startsWith("oct")) return Calendar.OCTOBER;
+        if (s.startsWith("kas") || s.startsWith("nov")) return Calendar.NOVEMBER;
+        if (s.startsWith("ara") || s.startsWith("dec")) return Calendar.DECEMBER;
+        return -1;
+    }
+
+    private static int[] parseTimePart(String s) {
+        if (s == null) return null;
+        Matcher m = Pattern.compile("(\\d{1,2}):(\\d{2})(?:\\s*(AM|PM|ÖÖ|ÖS))?", Pattern.CASE_INSENSITIVE).matcher(s);
+        if (!m.find()) return null;
+        int h = Integer.parseInt(m.group(1));
+        int min = Integer.parseInt(m.group(2));
+        String ampm = m.group(3);
+        if (ampm != null) {
+            String u = ampm.toUpperCase(Locale.US);
+            if ((u.equals("PM") || u.equals("ÖS")) && h < 12) h += 12;
+            if ((u.equals("AM") || u.equals("ÖÖ")) && h == 12) h = 0;
+        }
+        return new int[]{h, min};
+    }
+
+    private static long parseSingleMomentDate(String part, Calendar fallbackDate) {
+        if (part == null) return -1L;
+        String s = part.trim();
+        int year = -1, month = -1, day = -1;
+
+        // TR / DMY format: "15 Ocak 2027 09:00"
+        Matcher mDmy = Pattern.compile("(\\d{1,2})\\s+([\\p{L}]+)\\s+(\\d{4})").matcher(s);
+        if (mDmy.find()) {
+            day = Integer.parseInt(mDmy.group(1));
+            month = parseMonthName(mDmy.group(2));
+            year = Integer.parseInt(mDmy.group(3));
+        } else {
+            // EN / MDY format: "January 15, 2027 9:00 AM"
+            Matcher mMdy = Pattern.compile("([\\p{L}]+)\\s+(\\d{1,2}),?\\s+(\\d{4})").matcher(s);
+            if (mMdy.find()) {
+                month = parseMonthName(mMdy.group(1));
+                day = Integer.parseInt(mMdy.group(2));
+                year = Integer.parseInt(mMdy.group(3));
+            } else {
+                // Numeric format: "15.01.2027" or "15/01/2027"
+                Matcher mNum = Pattern.compile("(\\d{1,2})[./](\\d{1,2})[./](\\d{4})").matcher(s);
+                if (mNum.find()) {
+                    day = Integer.parseInt(mNum.group(1));
+                    month = Integer.parseInt(mNum.group(2)) - 1;
+                    year = Integer.parseInt(mNum.group(3));
+                }
+            }
+        }
+
+        Calendar cal = Calendar.getInstance();
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        if (year > 2000 && month >= 0 && day >= 1) {
+            cal.set(Calendar.YEAR, year);
+            cal.set(Calendar.MONTH, month);
+            cal.set(Calendar.DAY_OF_MONTH, day);
+        } else if (fallbackDate != null) {
+            cal.set(Calendar.YEAR, fallbackDate.get(Calendar.YEAR));
+            cal.set(Calendar.MONTH, fallbackDate.get(Calendar.MONTH));
+            cal.set(Calendar.DAY_OF_MONTH, fallbackDate.get(Calendar.DAY_OF_MONTH));
+        } else {
+            return -1L;
+        }
+
+        int[] hm = parseTimePart(s);
+        if (hm != null) {
+            cal.set(Calendar.HOUR_OF_DAY, hm[0]);
+            cal.set(Calendar.MINUTE, hm[1]);
+        } else {
+            cal.set(Calendar.HOUR_OF_DAY, 9);
+            cal.set(Calendar.MINUTE, 0);
+        }
+        return cal.getTimeInMillis();
+    }
+
+    public static long[] parseFinalDateRange(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return new long[]{-1L, -1L};
+        String[] parts = raw.split("\\s*[-–]\\s*");
+        long start = parseSingleMomentDate(parts[0], null);
+        long end = -1L;
+        if (start > 0 && parts.length >= 2) {
+            Calendar startCal = Calendar.getInstance();
+            startCal.setTimeInMillis(start);
+            end = parseSingleMomentDate(parts[1], startCal);
+        }
+        if (start > 0 && (end <= 0 || end < start)) {
+            end = start + 2L * 3600L * 1000L; // default 2h exam duration if end missing
+        }
+        return new long[]{start, end};
+    }
+
+    private static List<String> splitLocationEntries(String rawLocation) {
+        List<String> out = new ArrayList<String>();
+        if (rawLocation == null || rawLocation.trim().isEmpty()) return out;
+        String[] lines = rawLocation.split("\\r?\\n");
+        for (String line : lines) {
+            String t = line.trim();
+            if (t.isEmpty()) continue;
+            // If multiple "Building - Room, Building - Room" were joined by ", ", split them safely
+            String[] commaParts = t.split(",\\s+");
+            if (commaParts.length > 1) {
+                boolean allHaveDash = true;
+                for (String cp : commaParts) {
+                    if (!cp.contains(" - ")) {
+                        allHaveDash = false;
+                        break;
+                    }
+                }
+                if (allHaveDash) {
+                    for (String cp : commaParts) {
+                        String c = cp.trim();
+                        if (!c.isEmpty()) out.add(c);
+                    }
+                    continue;
+                }
+            }
+            out.add(t);
+        }
+        return out;
+    }
+
+    private static List<String> collectFinalLocationCandidates(
+            List<FinalExamItem> exams,
+            List<String> customTags,
+            List<String> excludedTags) {
+        Map<String, String> found = new LinkedHashMap<String, String>();
+        for (String ct : customTags) {
+            String norm = normalizeTag(ct);
+            if (!norm.isEmpty() && !found.containsKey(norm)) {
+                found.put(norm, ct.trim());
+            }
+        }
+        if (exams != null) {
+            for (FinalExamItem ex : exams) {
+                for (String entry : splitLocationEntries(ex.location)) {
+                    int dash = entry.lastIndexOf(" - ");
+                    if (dash > 0) {
+                        String bldg = entry.substring(0, dash).trim();
+                        String norm = normalizeTag(bldg);
+                        if (!norm.isEmpty() && !found.containsKey(norm)) {
+                            found.put(norm, bldg);
+                        }
+                    }
+                }
+            }
+        }
+        return new ArrayList<String>(found.values());
+    }
+
+    private static String formatGroupedLocation(String rawLocation, List<String> excludedTags) {
+        List<String> entries = splitLocationEntries(rawLocation);
+        if (entries.isEmpty()) return "";
+
+        Map<String, List<String>> grouped = new LinkedHashMap<String, List<String>>();
+        List<String> standalone = new ArrayList<String>();
+        for (String entry : entries) {
+            int dash = entry.lastIndexOf(" - ");
+            if (dash > 0) {
+                String bldg = entry.substring(0, dash).trim();
+                String room = entry.substring(dash + 3).trim();
+                List<String> rooms = grouped.get(bldg);
+                if (rooms == null) {
+                    rooms = new ArrayList<String>();
+                    grouped.put(bldg, rooms);
+                }
+                if (!room.isEmpty() && !rooms.contains(room)) {
+                    rooms.add(room);
+                }
+            } else {
+                String clean = stripExcludedWords(entry, excludedTags);
+                if (!clean.isEmpty() && !standalone.contains(clean)) {
+                    standalone.add(clean);
+                }
+            }
+        }
+
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, List<String>> e : grouped.entrySet()) {
+            String bldg = e.getKey();
+            List<String> rooms = e.getValue();
+            boolean bldgExcluded = containsNormalized(excludedTags, normalizeTag(bldg));
+            String cleanBldg = bldgExcluded ? "" : stripExcludedWords(bldg, excludedTags);
+            // If stripExcludedWords fell back to full bldg when all words were excluded, treat as excluded
+            if (bldgExcluded) cleanBldg = "";
+            String joinedRooms = joinDelimited(rooms, ", ");
+            String line;
+            if (cleanBldg.isEmpty()) {
+                line = joinedRooms;
+            } else if (joinedRooms.isEmpty()) {
+                line = cleanBldg;
+            } else {
+                line = cleanBldg + " - " + joinedRooms;
+            }
+            if (!line.isEmpty()) {
+                if (sb.length() > 0) sb.append('\n');
+                sb.append(line);
+            }
+        }
+        for (String st : standalone) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(st);
+        }
+        return sb.toString();
+    }
+
+    public static void openFinalExamsDialog(final Activity activity, final List<FinalExamItem> exams) {
+        if (activity == null || activity.isFinishing()) return;
+        final boolean isEn = "en".equals(AutoTopUpHelper.getLang());
+        if (exams == null || exams.isEmpty()) {
+            Toast.makeText(activity,
+                    isEn ? "No final exam dates found on screen."
+                         : "Ekranda final sınav tarihi bulunamadı.",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 23) {
+            if (activity.checkSelfPermission("android.permission.WRITE_CALENDAR") != PackageManager.PERMISSION_GRANTED
+                    || activity.checkSelfPermission("android.permission.READ_CALENDAR") != PackageManager.PERMISSION_GRANTED) {
+                activity.requestPermissions(new String[]{
+                        "android.permission.READ_CALENDAR",
+                        "android.permission.WRITE_CALENDAR"
+                }, 9044);
+                Toast.makeText(activity,
+                        isEn ? "Please grant calendar permission and try again."
+                             : "Lütfen takvim izni verip tekrar deneyin.",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
+        final long calId = findPrimaryCalendarId(activity);
+
+        final boolean dark = AutoTopUpHelper.isDarkMode(activity);
+        final Context dlgCtx = new ContextThemeWrapper(activity, AutoTopUpHelper.dialogTheme(activity));
+        final List<ColorOption> palette = loadCalendarColors(activity, calId >= 0 ? String.valueOf(calId) : null);
+        final SharedPreferences sp = presetPrefs(activity);
+
+        final int textColor = Color.parseColor(dark ? "#F3F4F6" : "#111827");
+        final int subColor = Color.parseColor(dark ? "#9CA3AF" : "#555555");
+        final int cardBg = Color.parseColor(dark ? "#26282E" : "#F3F4F6");
+        final int cardDragBg = Color.parseColor(dark ? "#353944" : "#E5E7EB");
+        final int cardBorder = Color.parseColor(dark ? "#3A3D46" : "#D1D5DB");
+        final int handleColor = Color.parseColor(dark ? "#9CA3AF" : "#6B7280");
+        final int accentColor = Color.parseColor(dark ? "#60A5FA" : "#1D4ED8");
+        final int ringColor = dark ? Color.WHITE : Color.parseColor("#1F2937");
+
+        final List<String> finalOrder = parseOrder(sp.getString("final_order", "CODE,NAME,HW"));
+        final boolean[] usePrefix = new boolean[]{sp.getBoolean("final_use_prefix", true)};
+        final boolean[] useCode = new boolean[]{sp.getBoolean("final_use_code", true)};
+        final boolean[] useName = new boolean[]{sp.getBoolean("final_use_name", false)};
+        final String defaultFinalLabel = isEn ? "Final Exam" : "Final";
+        final String savedFinalPrefix = sp.getString("final_custom_prefix", defaultFinalLabel);
+
+        // Location exclude tags (auto-extracted buildings + custom tags)
+        final List<String> locCustomTags = loadDelimitedList(sp, "final_loc_custom_tags", "\t");
+        final List<String> locExcludedTags = loadDelimitedList(sp, "final_loc_excluded", "\t");
+        final List<String> locCandidates = collectFinalLocationCandidates(exams, locCustomTags, locExcludedTags);
+
+        ScrollView scroll = new ScrollView(dlgCtx);
+        LinearLayout root = new LinearLayout(dlgCtx);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(activity, 14);
+        root.setPadding(pad, dp(activity, 10), pad, dp(activity, 8));
+        scroll.addView(root);
+
+        TextView hintOrder = new TextView(dlgCtx);
+        hintOrder.setText(isEn
+                ? "Drag ↕ on the left to reorder title format for all exams:"
+                : "Tüm sınavların başlık sırasını değiştirmek için soldaki ↕ simgesinden sürükleyin:");
+        hintOrder.setTextColor(subColor);
+        hintOrder.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        root.addView(hintOrder);
+
+        final LinearLayout orderContainer = new LinearLayout(dlgCtx);
+        orderContainer.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams ocLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ocLp.topMargin = dp(activity, 4);
+        root.addView(orderContainer, ocLp);
+
+        // Editable prefix textbox inside the Final Exam reorderable row
+        final EditText etFinalPrefix = new EditText(dlgCtx);
+        etFinalPrefix.setText(savedFinalPrefix != null && !savedFinalPrefix.trim().isEmpty() ? savedFinalPrefix : defaultFinalLabel);
+        etFinalPrefix.setHint(defaultFinalLabel);
+        etFinalPrefix.setTextColor(textColor);
+        etFinalPrefix.setHintTextColor(subColor);
+        etFinalPrefix.setSingleLine(true);
+        etFinalPrefix.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        etFinalPrefix.setInputType(InputType.TYPE_CLASS_TEXT);
+        etFinalPrefix.setBackground(makeInputBg(activity, dark));
+        etFinalPrefix.setPadding(dp(activity, 8), dp(activity, 5), dp(activity, 8), dp(activity, 5));
+
+        TextView hint = new TextView(dlgCtx);
+        hint.setText(isEn
+                ? "Exclude buildings / pick color for all exams:"
+                : "Binaları gizle veya tüm sınavlar için ortak renk seç:");
+        hint.setTextColor(subColor);
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hLp.topMargin = dp(activity, 12);
+        hLp.bottomMargin = dp(activity, 4);
+        root.addView(hint, hLp);
+
+        // Top toolbar above exam list: Exclude building tag chips (left) + Apply-to-all color circle (right)
+        LinearLayout filterBar = new LinearLayout(dlgCtx);
+        filterBar.setOrientation(LinearLayout.HORIZONTAL);
+        filterBar.setGravity(Gravity.CENTER_VERTICAL);
+        final TagFlowLayout locTagFlow = new TagFlowLayout(dlgCtx, dp(activity, 6), dp(activity, 6));
+        filterBar.addView(locTagFlow, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        final int[] masterColorIdx = new int[]{0};
+        final View masterColorDot = new View(dlgCtx);
+        int masterSz = dp(activity, 32);
+        LinearLayout.LayoutParams mclp = new LinearLayout.LayoutParams(masterSz, masterSz);
+        mclp.leftMargin = dp(activity, 8);
+        masterColorDot.setBackground(makeSwatchDrawable(activity, palette.get(0).argb, true, ringColor, dark));
+        filterBar.addView(masterColorDot, mclp);
+        root.addView(filterBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final int n = exams.size();
+        final CheckBox[] checks = new CheckBox[n];
+        final EditText[] titleInputs = new EditText[n];
+        final TextView[] infoViews = new TextView[n];
+        final String[] resolvedNames = new String[n];
+        final String[] formattedLocs = new String[n];
+        final int[] colorIndices = new int[n];
+        final View[] colorDots = new View[n];
+
+        final Runnable updateAllTitles = new Runnable() {
+            @Override
+            public void run() {
+                String curPrefix = etFinalPrefix.getText().toString().trim();
+                for (int i = 0; i < n; i++) {
+                    if (titleInputs[i] == null) continue;
+                    FinalExamItem ex = exams.get(i);
+                    List<String> parts = new ArrayList<String>();
+                    for (String id : finalOrder) {
+                        if (ITEM_CODE.equals(id) && useCode[0]) {
+                            if (!ex.courseCode.isEmpty()) parts.add(ex.courseCode);
+                        } else if (ITEM_NAME.equals(id) && useName[0]) {
+                            String nm = resolvedNames[i] != null ? resolvedNames[i].trim() : "";
+                            if (!nm.isEmpty()) parts.add(nm);
+                        } else if (ITEM_HW.equals(id) && usePrefix[0]) {
+                            if (!curPrefix.isEmpty()) parts.add(curPrefix);
+                        }
+                    }
+                    StringBuilder sb = new StringBuilder();
+                    for (int k = 0; k < parts.size(); k++) {
+                        if (k > 0) sb.append(" - ");
+                        sb.append(parts.get(k));
+                    }
+                    String built = sb.toString();
+                    if (built.isEmpty()) {
+                        built = !ex.courseCode.isEmpty() ? ex.courseCode : ex.courseName;
+                    }
+                    titleInputs[i].setText(built);
+                }
+            }
+        };
+
+        final Runnable updateAllInfoViews = new Runnable() {
+            @Override
+            public void run() {
+                for (int i = 0; i < n; i++) {
+                    FinalExamItem ex = exams.get(i);
+                    formattedLocs[i] = formatGroupedLocation(ex.location, locExcludedTags);
+                    if (infoViews[i] == null) continue;
+                    StringBuilder info = new StringBuilder();
+                    String dispName = (resolvedNames[i] != null && !resolvedNames[i].trim().isEmpty())
+                            ? resolvedNames[i].trim() : ex.courseName;
+                    if (!dispName.isEmpty()) info.append(dispName).append('\n');
+                    if (!ex.dateRaw.isEmpty()) info.append(ex.dateRaw);
+                    if (formattedLocs[i] != null && !formattedLocs[i].isEmpty()) {
+                        info.append('\n').append(formattedLocs[i]);
+                    }
+                    infoViews[i].setText(info.toString().trim());
+                }
+            }
+        };
+
+        etFinalPrefix.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                if (usePrefix[0]) updateAllTitles.run();
+            }
+        });
+
+        // Build the 3 draggable template rows (with editable prefix box on the Final Exam row!)
+        final EditText dummyNameHint = new EditText(dlgCtx);
+        dummyNameHint.setVisibility(View.GONE);
+        for (int idx = 0; idx < 3; idx++) {
+            final String itemId = finalOrder.get(idx);
+            LinearLayout rowView = buildOrderRow(
+                    activity, dlgCtx, itemId, defaultFinalLabel, "", isEn,
+                    cardBg, cardDragBg, cardBorder, textColor, handleColor, accentColor,
+                    useName, usePrefix, useCode, dummyNameHint,
+                    orderContainer, finalOrder, updateAllTitles);
+            if (ITEM_NAME.equals(itemId)) {
+                for (int c = 0; c < rowView.getChildCount(); c++) {
+                    View ch = rowView.getChildAt(c);
+                    if (ch instanceof CheckBox) {
+                        ((CheckBox) ch).setText(isEn ? "Course Name" : "Ders Adı");
+                    }
+                }
+            } else if (ITEM_HW.equals(itemId)) {
+                for (int c = 0; c < rowView.getChildCount(); c++) {
+                    View ch = rowView.getChildAt(c);
+                    if (ch instanceof CheckBox) {
+                        CheckBox cb = (CheckBox) ch;
+                        cb.setText("");
+                        cb.setLayoutParams(new LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                    }
+                }
+                if (etFinalPrefix.getParent() instanceof ViewGroup) {
+                    ((ViewGroup) etFinalPrefix.getParent()).removeView(etFinalPrefix);
+                }
+                LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                flp.leftMargin = dp(activity, 4);
+                rowView.addView(etFinalPrefix, flp);
+            }
+            orderContainer.addView(rowView);
+        }
+
+        // Master color picker: applies picked color to ALL exams at once
+        masterColorDot.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showQuickColorPicker(activity, dlgCtx, palette, masterColorIdx[0], dark, null, new ColorPickCallback() {
+                    @Override
+                    public void onPicked(int newIndex) {
+                        masterColorIdx[0] = newIndex;
+                        masterColorDot.setBackground(makeSwatchDrawable(
+                                activity, palette.get(newIndex).argb, true, ringColor, dark));
+                        for (int i = 0; i < n; i++) {
+                            colorIndices[i] = newIndex;
+                            if (colorDots[i] != null) {
+                                colorDots[i].setBackground(makeSwatchDrawable(
+                                        activity, palette.get(newIndex).argb, true, ringColor, dark));
+                            }
+                        }
+                    }
+                });
+            }
+        });
+
+        populateTagChips(activity, dlgCtx, locTagFlow, locCandidates, locCustomTags, locExcludedTags, isEn, dark, updateAllInfoViews);
+
+        for (int i = 0; i < n; i++) {
+            final int idx = i;
+            final FinalExamItem ex = exams.get(i);
+            final String cKey = courseKey(ex.courseCode);
+            int savedCol = sp.getInt("final_" + cKey + "_color", 0);
+            String savedColKey = sp.getString("final_" + cKey + "_color_key", null);
+            colorIndices[i] = findInitialColorIndex(palette, savedCol, savedColKey);
+
+            // Synced with Ninova course custom name (cKey + "_custom_name")
+            String ninovaName = sp.getString(cKey + "_custom_name", null);
+            resolvedNames[i] = (ninovaName != null && !ninovaName.trim().isEmpty())
+                    ? ninovaName.trim()
+                    : ex.courseName;
+
+            LinearLayout card = new LinearLayout(dlgCtx);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(activity, 10), dp(activity, 8), dp(activity, 10), dp(activity, 8));
+            card.setBackground(makeRowBg(activity, cardBg, cardBorder));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            clp.topMargin = dp(activity, 8);
+            root.addView(card, clp);
+
+            // Top row: checkbox + editable title + color swatch
+            LinearLayout topRow = new LinearLayout(dlgCtx);
+            topRow.setOrientation(LinearLayout.HORIZONTAL);
+            topRow.setGravity(Gravity.CENTER_VERTICAL);
+
+            CheckBox cb = new CheckBox(dlgCtx);
+            cb.setChecked(ex.startMs > 0);
+            cb.setEnabled(ex.startMs > 0);
+            if (Build.VERSION.SDK_INT >= 21) {
+                cb.setButtonTintList(new ColorStateList(
+                        new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                        new int[]{accentColor, subColor}));
+            }
+            checks[i] = cb;
+            topRow.addView(cb);
+
+            EditText etTitle = new EditText(dlgCtx);
+            etTitle.setTextColor(textColor);
+            etTitle.setHintTextColor(subColor);
+            etTitle.setSingleLine(true);
+            etTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            etTitle.setBackground(makeInputBg(activity, dark));
+            etTitle.setPadding(dp(activity, 8), dp(activity, 5), dp(activity, 8), dp(activity, 5));
+            titleInputs[i] = etTitle;
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            tlp.leftMargin = dp(activity, 4);
+            tlp.rightMargin = dp(activity, 8);
+            topRow.addView(etTitle, tlp);
+
+            final View dot = new View(dlgCtx);
+            int sz = dp(activity, 28);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(sz, sz);
+            dot.setBackground(makeSwatchDrawable(activity, palette.get(colorIndices[i]).argb, true, ringColor, dark));
+            dot.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showQuickColorPicker(activity, dlgCtx, palette, colorIndices[idx], dark, null, new ColorPickCallback() {
+                        @Override
+                        public void onPicked(int newIndex) {
+                            colorIndices[idx] = newIndex;
+                            dot.setBackground(makeSwatchDrawable(
+                                    activity, palette.get(newIndex).argb, true, ringColor, dark));
+                        }
+                    });
+                }
+            });
+            colorDots[i] = dot;
+            topRow.addView(dot, dlp);
+            card.addView(topRow);
+
+            // Bottom row: Meta info (left) + Pencil edit icon for Course Name (bottom-right)
+            LinearLayout metaRow = new LinearLayout(dlgCtx);
+            metaRow.setOrientation(LinearLayout.HORIZONTAL);
+            metaRow.setGravity(Gravity.BOTTOM);
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            mlp.topMargin = dp(activity, 4);
+            mlp.leftMargin = dp(activity, 32);
+
+            TextView tvInfo = new TextView(dlgCtx);
+            tvInfo.setTextColor(subColor);
+            tvInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            infoViews[i] = tvInfo;
+            metaRow.addView(tvInfo, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView btnEditName = new TextView(dlgCtx);
+            btnEditName.setText("✎");
+            btnEditName.setTextColor(accentColor);
+            btnEditName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            btnEditName.setGravity(Gravity.CENTER);
+            btnEditName.setPadding(dp(activity, 8), dp(activity, 4), dp(activity, 4), dp(activity, 2));
+            btnEditName.setClickable(true);
+            btnEditName.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    final EditText etEditCourse = new EditText(dlgCtx);
+                    etEditCourse.setSingleLine(true);
+                    etEditCourse.setTextColor(textColor);
+                    etEditCourse.setHintTextColor(subColor);
+                    etEditCourse.setHint(isEn ? "Course name" : "Ders adı");
+                    etEditCourse.setText(resolvedNames[idx]);
+                    etEditCourse.setSelection(etEditCourse.getText().length());
+                    etEditCourse.setBackground(makeInputBg(activity, dark));
+                    etEditCourse.setPadding(dp(activity, 10), dp(activity, 8), dp(activity, 10), dp(activity, 8));
+
+                    LinearLayout wrap = new LinearLayout(dlgCtx);
+                    wrap.setOrientation(LinearLayout.VERTICAL);
+                    int wp = dp(activity, 18);
+                    wrap.setPadding(wp, dp(activity, 10), wp, dp(activity, 4));
+                    wrap.addView(etEditCourse);
+
+                    new AlertDialog.Builder(activity, AutoTopUpHelper.dialogTheme(activity))
+                            .setTitle(isEn
+                                    ? ("Course Name (" + ex.courseCode + ")")
+                                    : ("Ders Adı (" + ex.courseCode + ")"))
+                            .setView(wrap)
+                            .setNegativeButton(isEn ? "Cancel" : "İptal", null)
+                            .setPositiveButton(isEn ? "Save" : "Kaydet", new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface d, int w) {
+                                    String updated = etEditCourse.getText().toString().trim();
+                                    resolvedNames[idx] = updated.isEmpty() ? ex.courseName : updated;
+                                    // Sync immediately with Ninova course preset
+                                    sp.edit().putString(cKey + "_custom_name", resolvedNames[idx]).apply();
+                                    updateAllInfoViews.run();
+                                    updateAllTitles.run();
+                                }
+                            })
+                            .show();
+                }
+            });
+            metaRow.addView(btnEditName);
+            card.addView(metaRow, mlp);
+        }
+
+        updateAllInfoViews.run();
+        updateAllTitles.run();
+
+        new AlertDialog.Builder(activity, AutoTopUpHelper.dialogTheme(activity))
+                .setTitle(isEn ? "Add Final Exams to Calendar" : "Finalleri Takvime Ekle")
+                .setView(scroll)
+                .setNegativeButton(isEn ? "Cancel" : "İptal", null)
+                .setPositiveButton(isEn ? "Add Selected" : "Seçilenleri Ekle", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        final List<FinalExamItem> toInsert = new ArrayList<FinalExamItem>();
+                        final List<String> finalTitles = new ArrayList<String>();
+                        final List<String> finalLocs = new ArrayList<String>();
+                        final List<ColorOption> finalColors = new ArrayList<ColorOption>();
+                        String curPrefix = etFinalPrefix.getText().toString().trim();
+                        SharedPreferences.Editor ed = sp.edit()
+                                .putString("final_order", joinOrder(finalOrder))
+                                .putBoolean("final_use_prefix", usePrefix[0])
+                                .putBoolean("final_use_code", useCode[0])
+                                .putBoolean("final_use_name", useName[0])
+                                .putString("final_custom_prefix", curPrefix.isEmpty() ? defaultFinalLabel : curPrefix)
+                                .putString("final_loc_custom_tags", joinDelimited(locCustomTags, "\t"))
+                                .putString("final_loc_excluded", joinDelimited(locExcludedTags, "\t"));
+                        for (int i = 0; i < n; i++) {
+                            if (!checks[i].isChecked()) continue;
+                            FinalExamItem ex = exams.get(i);
+                            if (ex.startMs <= 0) continue;
+                            String t = titleInputs[i].getText().toString().trim();
+                            if (t.isEmpty()) t = ex.courseCode + " - Final";
+                            ColorOption co = palette.get(colorIndices[i]);
+                            String cKey = courseKey(ex.courseCode);
+                            ed.putString("final_" + cKey + "_title", t);
+                            ed.putInt("final_" + cKey + "_color", co.argb);
+                            if (co.key != null) ed.putString("final_" + cKey + "_color_key", co.key);
+                            else ed.remove("final_" + cKey + "_color_key");
+                            toInsert.add(ex);
+                            finalTitles.add(t);
+                            finalLocs.add(formattedLocs[i] != null ? formattedLocs[i].replace('\n', ';').replace(";", "; ") : ex.location);
+                            finalColors.add(co);
+                        }
+                        ed.apply();
+
+                        if (toInsert.isEmpty()) {
+                            Toast.makeText(activity,
+                                    isEn ? "No exams selected." : "Hiç sınav seçilmedi.",
+                                    Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        if (calId < 0) {
+                            Toast.makeText(activity,
+                                    isEn ? "No writable calendar found on device."
+                                         : "Cihazda yazılabilir takvim bulunamadı.",
+                                    Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        new Thread(new Runnable() {
+                            @Override
+                            public void run() {
+                                int added = 0;
+                                ContentResolver cr = activity.getApplicationContext().getContentResolver();
+                                String tz = TimeZone.getDefault().getID();
+                                for (int i = 0; i < toInsert.size(); i++) {
+                                    try {
+                                        FinalExamItem ex = toInsert.get(i);
+                                        ColorOption co = finalColors.get(i);
+                                        String loc = finalLocs.get(i);
+                                        ContentValues cv = new ContentValues();
+                                        cv.put(CalendarContract.Events.CALENDAR_ID, calId);
+                                        cv.put(CalendarContract.Events.TITLE, finalTitles.get(i));
+                                        cv.put(CalendarContract.Events.DTSTART, ex.startMs);
+                                        cv.put(CalendarContract.Events.DTEND, ex.endMs);
+                                        cv.put(CalendarContract.Events.EVENT_TIMEZONE, tz);
+                                        if (loc != null && !loc.trim().isEmpty()) {
+                                            cv.put(CalendarContract.Events.EVENT_LOCATION, loc.trim());
+                                        }
+                                        StringBuilder desc = new StringBuilder();
+                                        if (!ex.courseCode.isEmpty()) desc.append(ex.courseCode).append(" - ");
+                                        if (!ex.courseName.isEmpty()) desc.append(ex.courseName);
+                                        if (!ex.crn.isEmpty()) desc.append("\nCRN: ").append(ex.crn);
+                                        if (desc.length() > 0) {
+                                            cv.put(CalendarContract.Events.DESCRIPTION, desc.toString().trim());
+                                        }
+                                        if (co.argb != 0) {
+                                            if (co.key != null && !co.key.isEmpty()) {
+                                                cv.put(CalendarContract.Events.EVENT_COLOR_KEY, co.key);
+                                            } else {
+                                                cv.put(CalendarContract.Events.EVENT_COLOR, co.argb);
+                                            }
+                                        }
+                                        Uri ins = cr.insert(CalendarContract.Events.CONTENT_URI, cv);
+                                        if (ins != null) added++;
+                                    } catch (Throwable ignored) {
+                                    }
+                                }
+                                final int countAdded = added;
+                                activity.runOnUiThread(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        String msg = isEn
+                                                ? (countAdded + " exam(s) added to calendar")
+                                                : (countAdded + " sınav takvime eklendi");
+                                        Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show();
+                                    }
+                                });
+                            }
+                        }).start();
+                    }
+                })
+                .show();
+    }
+
+    private interface ColorPickCallback {
+        void onPicked(int newIndex);
+    }
+
+    private static void showQuickColorPicker(
+            final Activity activity,
+            final Context dlgCtx,
+            final List<ColorOption> palette,
+            final int currentIdx,
+            final boolean dark,
+            final Runnable unused,
+            final ColorPickCallback cb) {
+        final boolean isEn = "en".equals(AutoTopUpHelper.getLang());
+        LinearLayout box = new LinearLayout(dlgCtx);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(activity, 16);
+        box.setPadding(p, p, p, p);
+
+        final int count = palette.size();
+        final int ringColor = dark ? Color.WHITE : Color.parseColor("#1F2937");
+        final AlertDialog[] holder = new AlertDialog[1];
+
+        int numRows = (count + 5) / 6;
+        for (int r = 0; r < numRows; r++) {
+            LinearLayout row = new LinearLayout(dlgCtx);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (r > 0) rlp.topMargin = dp(activity, 10);
+            for (int c = 0; c < 6; c++) {
+                final int ci = r * 6 + c;
+                if (ci >= count) break;
+                View sw = new View(dlgCtx);
+                int sz = dp(activity, 36);
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(sz, sz);
+                slp.leftMargin = dp(activity, 5);
+                slp.rightMargin = dp(activity, 5);
+                sw.setBackground(makeSwatchDrawable(activity, palette.get(ci).argb, ci == currentIdx, ringColor, dark));
+                sw.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        cb.onPicked(ci);
+                        if (holder[0] != null) holder[0].dismiss();
+                    }
+                });
+                row.addView(sw, slp);
+            }
+            box.addView(row, rlp);
+        }
+        holder[0] = new AlertDialog.Builder(activity, AutoTopUpHelper.dialogTheme(activity))
+                .setTitle(isEn ? "Pick color" : "Renk seç")
+                .setView(box)
+                .setNegativeButton(isEn ? "Close" : "Kapat", null)
                 .show();
     }
 }

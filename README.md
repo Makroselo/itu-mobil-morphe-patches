@@ -12,8 +12,12 @@
   - WebView çerezleri kalıcı tutulur ve sistem Autofill etkinleştirilir; her seferinde tekrar giriş sormaz.
   - `girisv3.itu.edu.tr` ve `webmail.itu.edu.tr` için isteğe bağlı **"Beni Hatırla"** (**Android Keystore / AES-256-GCM** şifreli saklama; çıkışta otomatik silinir).
   - Parola yöneticisiyle otomatik doldurulduğunda formu otomatik gönderir.
-- **Kepler Otomatik Son Dönem Seçimi:**
-  - Kepler not ve ders ekranlarında en son dönem otomatik olarak seçilir.
+- **Kepler Otomatik Son Dönem Seçimi & Final Takvimi:**
+  - Kepler not, ders, **Final Takvimi** ve **Yoklama** ekranlarında en son dönem otomatik olarak seçilir.
+  - **Final Takvimi toplu takvime ekleme:** Dönem seçicisinin altındaki **`+ Tüm Tarihleri Takvime Ekle`** butonuyla tüm sınavları tek pencerede ekleyebilirsiniz.
+    - Sürükle-bırak sıralanabilir **Ders Kodu**, **Ders Adı** (Ninova'daki özel isimlerle çift yönlü senkronize) ve düzenlenebilir **`Final`** başlık formatı.
+    - Aynı binadaki derslikleri otomatik gruplar (`Bina - 5102, 5103`), tıklanabilir bina exclude etiketleri ve `+` ile özel etiket desteği sunar.
+    - Tüm sınavlara tek tıkla ortak renk uygulama veya her ders için ayrı renk ve kalem (`✎`) ikonuyla ders adı düzenleme imkânı verir.
 - **Kampüs Kart Entegrasyonu:**
   - Ana Ekrandaki bakiye çubuğuna veya Profil'deki bakiyeye dokunarak Kampüs Kart doğrudan uygulama içinde açılır.
   - **Hızlı Yükleme (`+` / `=`):** Tek dokunuşla sabit tutar ekleme veya belirlenen hedef bakiyeye tamamlama.
